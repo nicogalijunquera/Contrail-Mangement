@@ -6,6 +6,7 @@ from streamlit_app import (
     MAX_FLIGHT_DURATION_HOURS,
     MAX_UPLOAD_BYTES,
     MAX_WAYPOINTS,
+    _scenario_summary_for_display,
     validate_uploaded_flight,
     validate_weather_area,
 )
@@ -80,6 +81,37 @@ class TestWeatherAreaLimits(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "taller"):
             validate_weather_area(flight)
+
+
+class TestScenarioSummaryDisplay(unittest.TestCase):
+    def test_formats_altitude_offsets_and_comparison_columns(self):
+        summary = pd.DataFrame(
+            {
+                "scenario": ["baseline", "altitude_up_1000_ft", "altitude_down_2000_ft"],
+                "altitude_offset_ft": [0.0, 1000.0, -2000.0],
+                "waypoint_count": [12, 12, 12],
+                "total_ef_j": [100.0, 80.0, 120.0],
+                "change_from_baseline_pct": [0.0, -20.0, 20.0],
+            }
+        )
+
+        display = _scenario_summary_for_display(summary)
+
+        self.assertEqual(
+            display["Scenario"].tolist(),
+            ["Baseline", "Up +1,000 ft", "Down -2,000 ft"],
+        )
+        self.assertEqual(
+            display.columns.tolist(),
+            [
+                "Scenario",
+                "Altitude offset (ft)",
+                "Waypoints",
+                "Total energy forcing (J)",
+                "Change vs baseline (%)",
+            ],
+        )
+        self.assertEqual(display["Total energy forcing (J)"].tolist(), [100, 80, 120])
 
 
 if __name__ == "__main__":

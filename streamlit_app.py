@@ -13,6 +13,7 @@ import pandas as pd
 import streamlit as st
 from streamlit.errors import StreamlitSecretNotFoundError
 
+from analyze_cocip_scenarios import summarize_scenarios
 from era5_download import cds_area_for_flight
 from process_flight import process_flight_csv
 from trajectory_scenarios import create_altitude_scenarios
@@ -93,6 +94,38 @@ def validate_weather_area(
             f"{MAX_WEATHER_AREA_LATITUDE_DEGREES:g}-degree weather limit."
         )
     return area
+
+
+def _scenario_summary_for_display(summary: pd.DataFrame) -> pd.DataFrame:
+    display = summary.copy()
+    offsets = display["altitude_offset_ft"]
+    display.insert(
+        0,
+        "Scenario",
+        offsets.map(
+            lambda offset: (
+                "Baseline"
+                if offset == 0
+                else f"{'Up' if offset > 0 else 'Down'} {offset:+,.0f} ft"
+            )
+        ),
+    )
+    return display.rename(
+        columns={
+            "altitude_offset_ft": "Altitude offset (ft)",
+            "waypoint_count": "Waypoints",
+            "total_ef_j": "Total energy forcing (J)",
+            "change_from_baseline_pct": "Change vs baseline (%)",
+        }
+    )[
+        [
+            "Scenario",
+            "Altitude offset (ft)",
+            "Waypoints",
+            "Total energy forcing (J)",
+            "Change vs baseline (%)",
+        ]
+    ]
 
 
 def _runtime_secrets() -> tuple[str, str, str] | None:
@@ -203,11 +236,13 @@ def _run_analysis(
                 "CoCiP completed without producing its expected result files."
             )
 
+        scenario_summary = summarize_scenarios(pd.read_csv(result_path))
         summary = summary_path.read_text(encoding="utf-8")
         summary = summary.replace(str(work_dir), "[temporary run directory]")
         summary = summary.replace(cds_key, "[redacted]")
         return {
             "scenario_csv": result_path.read_bytes(),
+            "scenario_summary_csv": scenario_summary.to_csv(index=False),
             "summary": summary,
             "route_plot": route_plot_path.read_bytes(),
             "altitude_plot": altitude_plot_path.read_bytes(),
@@ -365,6 +400,46 @@ def main() -> None:
         st.image(result["route_plot"], caption="Uploaded flight route")
     with right:
         st.image(result["altitude_plot"], caption="Uploaded flight altitude")
+
+    st.subheader("Altitude scenario comparison")
+    st.write(
+        "Compare total CoCiP energy forcing for the baseline with four "
+        "fixed-altitude-offset scenarios. The percentage is relative to the "
+        "baseline result."
+    )
+    st.caption(
+        "This is a comparison of model outputs only. It is not a fuel-penalty "
+        "estimate, a net climate-benefit assessment, or an operational "
+        "recommendation."
+    )
+    scenario_summary = _scenario_summary_for_display(
+        pd.read_csv(io.StringIO(result["scenario_summary_csv"]))
+    )
+    chart_data = scenario_summary.set_index("Scenario")[
+        ["Total energy forcing (J)"]
+    ]
+    st.bar_chart(chart_data, horizontal=True)
+    st.dataframe(
+        scenario_summary,
+        hide_index=True,
+        use_container_width=True,
+        column_config={
+            "Altitude offset (ft)": st.column_config.NumberColumn(format="%+.0f"),
+            "Waypoints": st.column_config.NumberColumn(format="%d"),
+            "Total energy forcing (J)": st.column_config.NumberColumn(
+                format="%.4g"
+            ),
+            "Change vs baseline (%)": st.column_config.NumberColumn(
+                format="%+.2f%%"
+            ),
+        },
+    )
+    st.download_button(
+        "Download scenario comparison",
+        data=result["scenario_summary_csv"],
+        file_name="cocip_scenario_comparison.csv",
+        mime="text/csv",
+    )
 
     st.download_button(
         "Download CoCiP waypoint results",

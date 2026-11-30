@@ -177,9 +177,13 @@ sensitivity check, not a full measure of atmospheric uncertainty.
 
 The Streamlit app accepts one authorized flight CSV, validates it, displays
 route and altitude plots, and runs CoCiP for the baseline and four fixed
-altitude offsets. It does not publish the A350 tutorial flight or its existing
-flight-derived outputs. It does not estimate fuel; an explicit engine variant
-is required by the project's fuel-model rules.
+altitude offsets. Results include a comparison chart and table of total
+energy-forcing values and percentage changes from baseline, alongside the
+per-waypoint model output. These are exploratory model comparisons, not a
+fuel-penalty estimate, net climate-benefit assessment, or operational
+recommendation. The app does not publish the A350 tutorial flight or its
+existing flight-derived outputs. It does not estimate fuel; an explicit engine
+variant is required by the project's fuel-model rules.
 
 Run the app locally from the project folder:
 
