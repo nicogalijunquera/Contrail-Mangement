@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.py[cod]
+
+.env
+.env.*
+.cdsapirc
+**/.cdsapirc
+.streamlit/secrets.toml
+
+# Flight inputs and generated outputs are kept local unless sharing rights are confirmed.
+data/*
+!data/era5_pressure_9415882a683fe0a0262c.grib
+!data/era5_radiation_72431e61ffbf05955ff8.grib
+outputs/
