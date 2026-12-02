@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hmac
+import html
 import io
 import json
 import os
@@ -12,6 +13,7 @@ from datetime import datetime, time, timedelta, timezone
 
 import numpy as np
 import pandas as pd
+import matplotlib.pyplot as plt
 import streamlit as st
 from streamlit.errors import StreamlitSecretNotFoundError
 from openap import prop
@@ -21,7 +23,12 @@ from aircraft_performance import estimate_scenario_fuel
 from climate_assessment import assess_climate_scenarios
 from era5_download import cds_area_for_flight
 from process_flight import process_flight_csv
-from route_explorer import AIRPORTS, build_route_scenarios, run_forecast_scenarios
+from route_explorer import (
+    AIRPORTS,
+    RouteExplorerError,
+    build_route_scenarios,
+    run_forecast_scenarios,
+)
 from trajectory_scenarios import create_altitude_scenarios
 
 BASE = Path(__file__).resolve().parent
@@ -32,9 +39,102 @@ MAX_WEATHER_AREA_LONGITUDE_DEGREES = 80.0
 MAX_WEATHER_AREA_LATITUDE_DEGREES = 40.0
 RUN_TIMEOUT_SECONDS = 600
 MAX_PASSWORD_ATTEMPTS = 5
+SCENARIO_PALETTE = {
+    "baseline": "#082b54",
+    "altitude_up_1000_ft": "#16836f",
+    "altitude_down_1000_ft": "#e09b33",
+    "altitude_up_2000_ft": "#58a7a0",
+    "altitude_down_2000_ft": "#d6283c",
+}
 
 
-def _globe_html(route: pd.DataFrame, weather: pd.DataFrame) -> str:
+def _flight_distance_km(latitude: np.ndarray, longitude: np.ndarray) -> np.ndarray:
+    lat = np.radians(np.asarray(latitude, dtype=float))
+    lon = np.radians(np.asarray(longitude, dtype=float))
+    dlat, dlon = np.diff(lat), np.diff(lon)
+    a = np.sin(dlat / 2) ** 2 + np.cos(lat[:-1]) * np.cos(lat[1:]) * np.sin(dlon / 2) ** 2
+    segments = 2 * 6371.0088 * np.arctan2(np.sqrt(a), np.sqrt(np.maximum(0.0, 1.0 - a)))
+    return np.concatenate(([0.0], np.cumsum(segments)))
+
+
+def _route_profile_figures(route: pd.DataFrame, scenarios: pd.DataFrame):
+    """Return a 2D geographic track and a coloured altitude-option profile."""
+    longitude = np.degrees(np.unwrap(np.radians(route["longitude"].to_numpy(float))))
+    latitude = route["latitude"].to_numpy(float)
+    map_fig, map_ax = plt.subplots(figsize=(8.2, 4.2), facecolor="#f2f6f4")
+    map_ax.set_facecolor("#f8fbf9")
+    map_ax.plot(longitude, latitude, color="#d6283c", linewidth=2.8, zorder=2)
+    map_ax.scatter(longitude[0], latitude[0], s=72, color="#16836f", edgecolor="white", zorder=3, label="Departure")
+    map_ax.scatter(longitude[-1], latitude[-1], s=82, color="#082b54", marker="*", edgecolor="white", zorder=3, label="Destination")
+    map_ax.annotate("Departure", (longitude[0], latitude[0]), xytext=(7, 8), textcoords="offset points", fontsize=8, color="#172a45")
+    map_ax.annotate("Arrival", (longitude[-1], latitude[-1]), xytext=(7, 8), textcoords="offset points", fontsize=8, color="#172a45")
+    map_ax.set_xlabel("Longitude (°)", color="#52667a")
+    map_ax.set_ylabel("Latitude (°)", color="#52667a")
+    map_ax.set_title("Generated great-circle track", loc="left", color="#082b54", fontweight="bold")
+    map_ax.grid(color="#b7c9c2", alpha=.5, linewidth=.6)
+    map_ax.legend(frameon=False, loc="best", fontsize=8)
+    map_fig.tight_layout()
+
+    profile_fig, profile_ax = plt.subplots(figsize=(8.2, 4.2), facecolor="#f2f6f4")
+    profile_ax.set_facecolor("#f8fbf9")
+    for scenario, frame in scenarios.groupby("scenario", sort=False):
+        frame = frame.sort_values("time")
+        distance = _flight_distance_km(frame["latitude"], frame["longitude"])
+        altitude_ft = frame["altitude"].to_numpy(float) / 0.3048
+        offset = int(frame["altitude_offset_ft"].iloc[0])
+        label = "Baseline" if offset == 0 else f"{'+' if offset > 0 else '−'}{abs(offset):,} ft"
+        profile_ax.plot(
+            distance,
+            altitude_ft,
+            color=SCENARIO_PALETTE.get(scenario, "#61738a"),
+            linewidth=2.3 if offset == 0 else 1.8,
+            label=label,
+        )
+    profile_ax.set_xlabel("Distance along generated track (km)", color="#52667a")
+    profile_ax.set_ylabel("Cruise altitude (ft)", color="#52667a")
+    profile_ax.set_title("Five altitude options", loc="left", color="#082b54", fontweight="bold")
+    profile_ax.grid(color="#b7c9c2", alpha=.5, linewidth=.6)
+    profile_ax.legend(frameon=False, ncol=2, fontsize=8, loc="best")
+    profile_fig.tight_layout()
+    return map_fig, profile_fig
+
+
+def _scenario_bar_figure(
+    data: pd.DataFrame,
+    *,
+    value_column: str,
+    title: str,
+    xlabel: str,
+    low_column: str | None = None,
+    high_column: str | None = None,
+):
+    fig, ax = plt.subplots(figsize=(9.0, 3.7), facecolor="#f2f6f4")
+    ax.set_facecolor("#f8fbf9")
+    labels = ["Baseline" if value == "baseline" else value.replace("altitude_", "").replace("_ft", " ft").replace("_", " ") for value in data["scenario"]]
+    values = data[value_column].to_numpy(float)
+    colors = [SCENARIO_PALETTE.get(value, "#61738a") for value in data["scenario"]]
+    xerr = None
+    if low_column and high_column:
+        lows = data[low_column].to_numpy(float)
+        highs = data[high_column].to_numpy(float)
+        xerr = np.vstack([np.maximum(0, values - lows), np.maximum(0, highs - values)])
+    ax.barh(labels, values, color=colors, xerr=xerr, capsize=3, height=.62, alpha=.94)
+    ax.axvline(0, color="#41566c", linewidth=1)
+    ax.set_title(title, loc="left", color="#082b54", fontsize=12, fontweight="bold", pad=12)
+    ax.set_xlabel(xlabel, color="#52667a")
+    ax.grid(axis="x", color="#b7c9c2", alpha=.55, linewidth=.6)
+    ax.set_axisbelow(True)
+    for spine in ("top", "right", "left"):
+        ax.spines[spine].set_visible(False)
+    fig.tight_layout()
+    return fig
+
+
+def _globe_html(
+    route: pd.DataFrame,
+    weather: pd.DataFrame,
+    weather_source: str = "ERA5 reanalysis",
+) -> str:
     """Build a self-contained, interactive globe with the modelled route data."""
     route_records = route[["longitude", "latitude"]].astype(float).to_dict("records")
     weather_columns = [
@@ -49,6 +149,7 @@ def _globe_html(route: pd.DataFrame, weather: pd.DataFrame) -> str:
     weather_json = json.dumps(weather_records).replace("<", "\\u003c")
     center_lat = float(route["latitude"].mean())
     center_lon = float(route["longitude"].mean())
+    weather_label = html.escape(weather_source)
     return f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"><style>
 html,body,#globe {{ width:100%;height:100%;margin:0;background:#061a30;overflow:hidden; }}
@@ -59,7 +160,12 @@ border-radius:9px;padding:9px 12px;backdrop-filter:blur(8px)}}
 #badge b {{color:#65d6b5}} #hint {{position:absolute;right:20px;bottom:16px;z-index:2;
 font:11px system-ui,sans-serif;color:#9fb3c7;background:rgba(6,26,48,.68);
 padding:8px 10px;border-radius:8px}}
-</style></head><body><div id="badge">A350 · route &nbsp; <b>ERA5 model weather</b></div>
+#legend {{position:absolute;left:20px;top:66px;z-index:2;color:#d8e8f1;
+font:11px/1.8 system-ui,sans-serif;background:rgba(6,26,48,.72);
+border:1px solid rgba(113,191,185,.25);border-radius:9px;padding:8px 11px}}
+.dot {{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}}
+</style></head><body><div id="badge">A350 · route &nbsp; <b>{weather_label}</b></div>
+<div id="legend"><span class="dot" style="background:#69d3bb"></span>RHi ≤ 100%<br><span class="dot" style="background:#f0a45e"></span>RHi &gt; 100%</div>
 <div id="hint">Drag to rotate · hover points for waypoint conditions</div><div id="globe"></div>
 <script src="https://cdn.jsdelivr.net/npm/globe.gl@2.46.2"></script><script>
 const route={route_json}; const weather={weather_json};
@@ -77,7 +183,7 @@ const globe=Globe()(document.getElementById('globe'))
  .pointLat(p=>p.latitude).pointLng(p=>p.longitude)
  .pointColor(p=>Number(p.rhi)>1?'#f0a45e':'#69d3bb')
  .pointRadius(p=>Number(p.rhi)>1?0.24:0.15).pointAltitude(0.012)
- .pointLabel(p=>{{const t=p.time||'Waypoint';const temp=p.air_temperature==null?'n/a':(Number(p.air_temperature)-273.15).toFixed(1)+' °C';const rhi=p.rhi==null?'n/a':(Number(p.rhi)*100).toFixed(0)+' %';const ef=p.ef==null?'n/a':Number(p.ef).toExponential(2)+' J';return '<b>'+t+'</b><br>Temperature: '+temp+'<br>RHi: '+rhi+'<br>CoCiP EF: '+ef;}});
+ .pointLabel(p=>{{const t=p.time||'Waypoint';const temp=p.air_temperature==null?'n/a':(Number(p.air_temperature)-273.15).toFixed(1)+' °C';const rhi=p.rhi==null?'n/a':(Number(p.rhi)*100).toFixed(0)+' %';const ef=p.ef==null?'n/a':Number(p.ef).toExponential(2)+' J';const wind=(p.u_wind==null||p.v_wind==null)?'n/a':Math.hypot(Number(p.u_wind),Number(p.v_wind)).toFixed(1)+' m/s';const persistent=p.persistent_1==null?'n/a':(Number(p.persistent_1)===1?'yes':'no');return '<b>'+t+'</b><br>Temperature: '+temp+'<br>RHi: '+rhi+'<br>Wind: '+wind+'<br>Persistent: '+persistent+'<br>CoCiP EF: '+ef;}});
 globe.pointOfView({{lat:{center_lat},lng:{center_lon},altitude:2.1}},0);
 window.addEventListener('resize',()=>globe.width(window.innerWidth).height(window.innerHeight));
 </script></body></html>"""
@@ -533,6 +639,7 @@ def _render_route_explorer() -> None:
             ]
             result.update({
                 "route_csv": baseline_route.to_csv(index=False),
+                "route_scenarios_csv": scenario_flights.to_csv(index=False),
                 "route_metrics": route_metrics,
                 "aircraft_type": "A359",
                 "engine_type": "Trent XWB-84",
@@ -555,11 +662,17 @@ def _render_route_explorer() -> None:
                 "fuel_price_gbp_per_kg": fuel_price,
             })
             st.session_state["route_explorer_result"] = result
+        except RouteExplorerError as exc:
+            st.error(f"Route analysis stopped: {exc}")
+        except ValueError as exc:
+            st.warning(f"Check the route settings: {exc}")
         except Exception as exc:
             st.error(
-                "This route could not be analysed with the available forecast "
-                f"and model inputs: {exc}"
+                "An unexpected error stopped this route analysis. No result was "
+                "substituted. Expand the diagnostic details for the error."
             )
+            with st.expander("Diagnostic details"):
+                st.code(f"{type(exc).__name__}: {exc}")
 
     result = st.session_state.get("route_explorer_result")
     if result is None:
@@ -580,7 +693,26 @@ def _render_route_explorer() -> None:
     )
     route = pd.read_csv(io.StringIO(result["route_csv"]))
     weather = pd.read_csv(io.StringIO(result["weather_csv"]))
-    st.components.v1.html(_globe_html(route, weather), height=600, scrolling=False)
+    st.components.v1.html(
+        _globe_html(route, weather, result["weather_source"]),
+        height=600,
+        scrolling=False,
+    )
+    route_scenarios = pd.read_csv(io.StringIO(result["route_scenarios_csv"]))
+    st.subheader("2D flight and option comparison")
+    st.caption(
+        "All candidates follow the same generated horizontal route. The left "
+        "panel shows that track in 2D; the right panel separates the five "
+        "cruise-altitude cases."
+    )
+    route_fig, profile_fig = _route_profile_figures(route, route_scenarios)
+    map_col, profile_col = st.columns(2)
+    with map_col:
+        st.pyplot(route_fig, use_container_width=True, clear_figure=True)
+    with profile_col:
+        st.pyplot(profile_fig, use_container_width=True, clear_figure=True)
+    plt.close(route_fig)
+    plt.close(profile_fig)
     if not weather.empty:
         choices = []
         weather_plot = pd.DataFrame({
@@ -600,7 +732,22 @@ def _render_route_explorer() -> None:
             choices.append("Wind speed (m/s)")
         if choices:
             selected_weather = st.selectbox("Forecast weather layer", choices, key="route_weather_layer")
-            st.line_chart(weather_plot.set_index("time")[[selected_weather]], color=["#16836f"], height=240)
+            fig, ax = plt.subplots(figsize=(10, 3.4), facecolor="#f2f6f4")
+            ax.set_facecolor("#f8fbf9")
+            values = weather_plot[selected_weather].to_numpy(float)
+            times = weather_plot["time"]
+            ax.plot(times, values, color="#16836f", linewidth=2.4)
+            if selected_weather == "Relative humidity over ice (%)":
+                ax.axhline(100, color="#d6283c", linestyle="--", linewidth=1.4, label="Ice saturation (100%)")
+                ax.fill_between(times, 100, values, where=values >= 100, color="#e09b33", alpha=.22, interpolate=True)
+                ax.legend(frameon=False, loc="best")
+            ax.set_title(f"{selected_weather} at CoCiP waypoints", loc="left", color="#082b54", fontweight="bold")
+            ax.grid(color="#b7c9c2", alpha=.5, linewidth=.6)
+            ax.set_ylabel(selected_weather)
+            fig.autofmt_xdate()
+            fig.tight_layout()
+            st.pyplot(fig, use_container_width=True, clear_figure=True)
+            plt.close(fig)
 
     cocip_summary = pd.read_csv(io.StringIO(result["scenario_summary_csv"]))
     climate = pd.read_csv(io.StringIO(result["climate_summary_csv"]))
@@ -641,10 +788,34 @@ def _render_route_explorer() -> None:
         display["Fuel-cost change (£)"] = (
             climate["additional_fuel_kg"] * result["fuel_price_gbp_per_kg"]
         )
-    st.markdown("**Contrail model output**")
-    st.bar_chart(display.set_index("Scenario")[["CoCiP energy forcing (J)"]], horizontal=True)
-    st.markdown("**Fuel and selected climate-metric comparison**")
-    st.bar_chart(display.set_index("Scenario")[["Net CO₂e change (kg)"]], horizontal=True)
+    st.subheader("Colour-coded scenario calculations")
+    st.caption("Colours identify the same altitude option across the route profile and all comparison charts. Net CO₂e bars include the ERF/RF sensitivity interval.")
+    energy_fig = _scenario_bar_figure(
+        climate,
+        value_column="total_ef_j",
+        title="CoCiP contrail energy forcing",
+        xlabel="Integrated energy forcing (J)",
+    )
+    st.pyplot(energy_fig, use_container_width=True, clear_figure=True)
+    plt.close(energy_fig)
+    fuel_fig = _scenario_bar_figure(
+        climate,
+        value_column="additional_fuel_kg",
+        title="Estimated fuel change from baseline",
+        xlabel="OpenAP fuel change (kg)",
+    )
+    st.pyplot(fuel_fig, use_container_width=True, clear_figure=True)
+    plt.close(fuel_fig)
+    climate_fig = _scenario_bar_figure(
+        climate,
+        value_column="net_co2e_change_kg_central",
+        title=f"Net change under GWP{result['climate_horizon_years']}",
+        xlabel="Net CO₂e change (kg; lower is preferable)",
+        low_column="net_co2e_change_kg_low",
+        high_column="net_co2e_change_kg_high",
+    )
+    st.pyplot(climate_fig, use_container_width=True, clear_figure=True)
+    plt.close(climate_fig)
     st.dataframe(display, hide_index=True, use_container_width=True)
     if result["fuel_price_gbp_per_kg"] > 0:
         st.caption(
@@ -1162,7 +1333,11 @@ def main() -> None:
     )
     route = pd.read_csv(io.StringIO(result["route_csv"]))
     weather = pd.read_csv(io.StringIO(result["weather_csv"]))
-    st.components.v1.html(_globe_html(route, weather), height=620, scrolling=False)
+    st.components.v1.html(
+        _globe_html(route, weather, result["weather_source"]),
+        height=620,
+        scrolling=False,
+    )
     st.caption(
         f"Weather source: {result['weather_source']} · "
         f"{result['start_utc']} to {result['end_utc']}"

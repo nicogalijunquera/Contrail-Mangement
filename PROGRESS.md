@@ -119,3 +119,10 @@ Current data-access notes, checked 2 December 2026:
 - Expanded the Brunel-inspired visual system beyond the hero and charts: layered pale green/blue page background, dark navy sidebar, translucent white card surfaces, more defined section headings, consistent form controls, file uploader, buttons, alerts, expanders, metrics and tables.
 - Preserved the globe and scientific chart styling. These CSS adjustments affect presentation only; no model settings or results changed.
 - Validation: `python -m unittest discover -s tests` passed (69 tests); Streamlit AppTest returned zero exceptions and the expected local missing-secrets notice; `py_compile` and `git diff --check` passed. No calculation or model files changed.
+
+## 2 December 2026 route-explorer reliability and results increment
+
+- Added `platformdirs>=3` to `requirements.txt`, resolving the missing pycontrails forecast-cache dependency. Installed platformdirs 4.14.9 in the local project virtual environment; deployment hosts must rebuild/reinstall requirements to receive it.
+- Added stage-specific route-analysis errors for OpenAP fuel estimation, CoCiP emissions setup, GFS retrieval, CoCiP execution, and climate aggregation. Forecast datasets are closed when a partial GFS setup fails. The app clears stale results before a new run and displays unexpected exception details in a diagnostic expander.
+- Added a colour-coded 2D great-circle route, a five-option altitude-versus-distance profile, sampled forecast weather in the globe hover labels and saturation legend, and comparative charts for CoCiP energy forcing, fuel change, and net CO2e with the ERF/RF interval. The interface states that these cases share horizontal geometry and are not lateral route alternatives.
+- Validation: `py_compile` completed successfully; route-builder and climate tests passed (5 tests). Full forecast retrieval, CoCiP evaluation, and browser-level globe rendering remain unverified; no forecast result is represented as verified.

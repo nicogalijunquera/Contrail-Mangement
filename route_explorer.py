@@ -39,6 +39,10 @@ AIRPORTS: dict[str, tuple[str, float, float]] = {
 }
 
 
+class RouteExplorerError(RuntimeError):
+    """Actionable failure from route performance, forecast, or CoCiP stages."""
+
+
 def _great_circle_distance_km(
     lat1: float, lon1: float, lat2: float, lon2: float
 ) -> float:
@@ -145,11 +149,17 @@ def run_forecast_scenarios(
     horizon_years: int = 100,
 ) -> dict[str, object]:
     """Estimate fuel and run five CoCiP cases using current GFS forecast fields."""
-    fuel_waypoints, fuel_summary = estimate_scenario_fuel(scenarios)
+    try:
+        fuel_waypoints, fuel_summary = estimate_scenario_fuel(scenarios)
+    except (ValueError, KeyError, RuntimeError) as exc:
+        raise RouteExplorerError(f"OpenAP fuel estimation failed: {exc}") from exc
     fuel_waypoints["fuel_flow"] = fuel_waypoints["openap_fuel_flow_kg_s"]
     fuel_waypoints["aircraft_mass"] = fuel_waypoints["openap_aircraft_mass_kg"]
 
-    emissions_model = Emissions()
+    try:
+        emissions_model = Emissions()
+    except Exception as exc:
+        raise RouteExplorerError(f"CoCiP emissions database could not be loaded: {exc}") from exc
     if "A359" not in emissions_model.default_engines.index:
         raise ValueError("The installed CoCiP emissions database has no A359 engine mapping.")
     engine = emissions_model.default_engines.loc["A359"]
@@ -175,23 +185,47 @@ def run_forecast_scenarios(
     # GFS cycles are published with a delay. Use a conservative 6-hour lag so
     # a near-future departure does not request a cycle that has not arrived yet.
     forecast_time = (pd.Timestamp.now(tz="UTC") - pd.Timedelta(hours=6)).floor("6h")
-    gfs_met = GFSForecast(
-        time_bounds,
-        variables=Cocip.met_variables,
-        pressure_levels=[300, 250, 200, 175, 150],
-        grid=GFS_GRID_DEGREES,
-        forecast_time=forecast_time,
-        show_progress=False,
-        cache_download=True,
-    ).open_metdataset()
-    gfs_rad = GFSForecast(
-        time_bounds,
-        variables=Cocip.rad_variables,
-        grid=GFS_GRID_DEGREES,
-        forecast_time=forecast_time,
-        show_progress=False,
-        cache_download=True,
-    ).open_metdataset()
+    gfs_met = None
+    gfs_rad = None
+    try:
+        gfs_met = GFSForecast(
+            time_bounds,
+            variables=Cocip.met_variables,
+            pressure_levels=[300, 250, 200, 175, 150],
+            grid=GFS_GRID_DEGREES,
+            forecast_time=forecast_time,
+            show_progress=False,
+            cache_download=True,
+        ).open_metdataset()
+        gfs_rad = GFSForecast(
+            time_bounds,
+            variables=Cocip.rad_variables,
+            grid=GFS_GRID_DEGREES,
+            forecast_time=forecast_time,
+            show_progress=False,
+            cache_download=True,
+        ).open_metdataset()
+    except ModuleNotFoundError as exc:
+        if gfs_met is not None:
+            gfs_met.data.close()
+        if gfs_rad is not None:
+            gfs_rad.data.close()
+        if exc.name == "platformdirs":
+            raise RouteExplorerError(
+                "Forecast caching needs platformdirs. Reinstall the current "
+                "requirements.txt on the app host, then restart the app."
+            ) from exc
+        raise RouteExplorerError(f"GFS forecast dependency is missing: {exc}") from exc
+    except Exception as exc:
+        if gfs_met is not None:
+            gfs_met.data.close()
+        if gfs_rad is not None:
+            gfs_rad.data.close()
+        raise RouteExplorerError(
+            "GFS forecast data could not be retrieved for these dates. Check "
+            "forecast coverage and network access. Details: "
+            f"{type(exc).__name__}: {exc}"
+        ) from exc
     try:
         with warnings.catch_warnings(record=True) as model_warnings:
             warnings.simplefilter("always")
@@ -204,16 +238,28 @@ def run_forecast_scenarios(
             )
         result_frames = [flight.to_dataframe() for flight in evaluated]
         cocip_results = pd.concat(result_frames, ignore_index=True)
+    except Exception as exc:
+        raise RouteExplorerError(
+            "CoCiP could not evaluate the GFS weather for this route. "
+            f"Details: {type(exc).__name__}: {exc}"
+        ) from exc
     finally:
-        gfs_met.data.close()
-        gfs_rad.data.close()
+        if gfs_met is not None:
+            gfs_met.data.close()
+        if gfs_rad is not None:
+            gfs_rad.data.close()
 
-    cocip_summary = summarize_scenarios(cocip_results)
-    climate_summary = assess_climate_scenarios(
-        cocip_summary,
-        fuel_summary,
-        horizon_years=horizon_years,
-    )
+    try:
+        cocip_summary = summarize_scenarios(cocip_results)
+        climate_summary = assess_climate_scenarios(
+            cocip_summary,
+            fuel_summary,
+            horizon_years=horizon_years,
+        )
+    except (ValueError, KeyError) as exc:
+        raise RouteExplorerError(
+            f"Scenario or climate comparison could not be assembled: {exc}"
+        ) from exc
     baseline = cocip_results.loc[cocip_results["scenario"] == "baseline"].copy()
     warnings_text = [str(item.message) for item in model_warnings]
     return {

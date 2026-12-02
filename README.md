@@ -73,6 +73,14 @@ habitual airline flight path. It compares fixed-altitude alternatives only;
 airway routing, climb/descent, wind-adjusted travel time, seasonal forecasts,
 and operational constraints are not modelled. GFS integration is experimental
 and may report unavailable forecast coverage rather than substitute weather.
+The results view adds sampled forecast conditions to the 3D globe, a 2D view of
+the generated track, an altitude-versus-distance profile for the five tested
+levels, and colour-linked comparisons of CoCiP energy forcing, estimated fuel
+change, and the simplified GWP-based net CO2e estimate with its ERF/RF
+sensitivity interval. The five options share the same horizontal great-circle
+track; they are altitude cases rather than lateral reroutes. Install the
+current `requirements.txt`, including `platformdirs` for pycontrails forecast
+caching. Failures identify the analysis stage and do not substitute weather.
 
 Both modes can compare CoCiP energy forcing with direct fuel-combustion CO2
 using OpenAP and a selected GWP20 or GWP100 horizon. Route explorer uses an
