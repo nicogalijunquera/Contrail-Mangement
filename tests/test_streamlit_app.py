@@ -191,6 +191,11 @@ class TestInteractiveGlobe(unittest.TestCase):
         self.assertIn("air_temperature", globe)
         self.assertIn("RHi: ", globe)
         self.assertIn("2019-01-05T01:00:00Z", globe)
+        self.assertIn("<span>150</span>", globe)
+        self.assertIn("<span>70</span>", globe)
+        self.assertIn("rhiColor(p.rhi)", globe)
+        self.assertIn("Reset globe view", globe)
+        self.assertIn("controls.enableRotate=true", globe)
 
 
 if __name__ == "__main__":

@@ -160,15 +160,34 @@ border-radius:9px;padding:9px 12px;backdrop-filter:blur(8px)}}
 #badge b {{color:#65d6b5}} #hint {{position:absolute;right:20px;bottom:16px;z-index:2;
 font:11px system-ui,sans-serif;color:#9fb3c7;background:rgba(6,26,48,.68);
 padding:8px 10px;border-radius:8px}}
-#legend {{position:absolute;left:20px;top:66px;z-index:2;color:#d8e8f1;
-font:11px/1.8 system-ui,sans-serif;background:rgba(6,26,48,.72);
-border:1px solid rgba(113,191,185,.25);border-radius:9px;padding:8px 11px}}
-.dot {{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}}
+#legend {{position:absolute;right:20px;top:50%;transform:translateY(-50%);z-index:2;
+display:flex;gap:10px;align-items:stretch;color:#e4edf4;font:11px/1.3 system-ui,sans-serif;
+background:rgba(6,26,48,.82);border:1px solid rgba(113,191,185,.28);
+border-radius:12px;padding:12px 11px;backdrop-filter:blur(10px)}}
+#scale {{width:13px;height:190px;border-radius:8px;
+background:linear-gradient(to top,#46327e 0%,#365c8d 25%,#277f8e 50%,#4ac16d 75%,#fde725 100%);
+box-shadow:0 0 0 1px rgba(255,255,255,.28)}}
+#ticks {{height:190px;display:flex;flex-direction:column;justify-content:space-between;
+font-variant-numeric:tabular-nums;color:#e4edf4}}
+#legend-title {{writing-mode:vertical-rl;transform:rotate(180deg);font-size:10px;
+font-weight:700;letter-spacing:.05em;color:#b9d7d3;margin-right:2px}}
+#controls {{position:absolute;right:20px;top:18px;z-index:3}}
+#reset-view {{border:1px solid rgba(113,191,185,.32);border-radius:9px;padding:8px 11px;
+color:#e4edf4;background:rgba(6,26,48,.78);font:600 11px system-ui,sans-serif;
+cursor:pointer;backdrop-filter:blur(10px)}}
+#reset-view:hover {{background:rgba(22,70,117,.94);border-color:#69d3bb}}
+@media(max-width:600px) {{#legend {{right:8px;top:52%;padding:8px 7px}} #scale,#ticks {{height:145px}} #controls {{right:8px}}}}
 </style></head><body><div id="badge">A350 · route &nbsp; <b>{weather_label}</b></div>
-<div id="legend"><span class="dot" style="background:#69d3bb"></span>RHi ≤ 100%<br><span class="dot" style="background:#f0a45e"></span>RHi &gt; 100%</div>
-<div id="hint">Drag to rotate · hover points for waypoint conditions</div><div id="globe"></div>
+<div id="legend"><span id="legend-title">RHi · %</span><div id="scale"></div><div id="ticks"><span>150</span><span>130</span><span>110</span><span>90</span><span>70</span></div></div>
+<div id="controls"><button id="reset-view" type="button">Reset globe view</button></div>
+<div id="hint">Drag to rotate · scroll to zoom · hover a waypoint for weather</div><div id="globe"></div>
 <script src="https://cdn.jsdelivr.net/npm/globe.gl@2.46.2"></script><script>
 const route={route_json}; const weather={weather_json};
+const colorStops=[[70,[70,50,126]],[90,[54,92,141]],[110,[39,127,142]],[130,[74,193,109]],[150,[253,231,37]]];
+function rhiColor(raw){{const value=Number(raw);if(!Number.isFinite(value))return '#91a4b8';
+ const pct=Math.max(70,Math.min(150,value*100));let i=0;while(i<colorStops.length-2&&pct>colorStops[i+1][0])i++;
+ const [a,ca]=colorStops[i],[b,cb]=colorStops[i+1],f=(pct-a)/(b-a);
+ return '#'+ca.map((v,j)=>Math.round(v+(cb[j]-v)*f).toString(16).padStart(2,'0')).join('');}}
 const globe=Globe()(document.getElementById('globe'))
  .globeImageUrl('https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-blue-marble.jpg')
  .bumpImageUrl('https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-topology.png')
@@ -181,12 +200,44 @@ const globe=Globe()(document.getElementById('globe'))
  .pathDashGap(0.025).pathDashAnimateTime(4200)
  .pointsData(weather.length?weather:route)
  .pointLat(p=>p.latitude).pointLng(p=>p.longitude)
- .pointColor(p=>Number(p.rhi)>1?'#f0a45e':'#69d3bb')
- .pointRadius(p=>Number(p.rhi)>1?0.24:0.15).pointAltitude(0.012)
+ .pointColor(p=>rhiColor(p.rhi))
+ .pointRadius(0.17).pointAltitude(0.012)
  .pointLabel(p=>{{const t=p.time||'Waypoint';const temp=p.air_temperature==null?'n/a':(Number(p.air_temperature)-273.15).toFixed(1)+' °C';const rhi=p.rhi==null?'n/a':(Number(p.rhi)*100).toFixed(0)+' %';const ef=p.ef==null?'n/a':Number(p.ef).toExponential(2)+' J';const wind=(p.u_wind==null||p.v_wind==null)?'n/a':Math.hypot(Number(p.u_wind),Number(p.v_wind)).toFixed(1)+' m/s';const persistent=p.persistent_1==null?'n/a':(Number(p.persistent_1)===1?'yes':'no');return '<b>'+t+'</b><br>Temperature: '+temp+'<br>RHi: '+rhi+'<br>Wind: '+wind+'<br>Persistent: '+persistent+'<br>CoCiP EF: '+ef;}});
 globe.pointOfView({{lat:{center_lat},lng:{center_lon},altitude:2.1}},0);
+const initialView={{lat:{center_lat},lng:{center_lon},altitude:2.1}};
+const controls=globe.controls(); controls.enableRotate=true; controls.enableZoom=true;
+controls.autoRotate=false;
+document.getElementById('reset-view').addEventListener('click',()=>globe.pointOfView(initialView,700));
 window.addEventListener('resize',()=>globe.width(window.innerWidth).height(window.innerHeight));
 </script></body></html>"""
+
+
+def _render_project_information() -> None:
+    """Show compact provenance, references, and development acknowledgement."""
+    with st.expander("Project, research sources & acknowledgements"):
+        st.markdown(
+            "**Project author:** Nicolas Gali · MEng Aerospace Engineering, "
+            "Brunel University London."
+        )
+        st.markdown(
+            "**Selected research and data sources**\n"
+            "- Teoh et al. (2024), [Global aviation contrail climate effects "
+            "from 2019 to 2021](https://doi.org/10.5194/acp-24-6071-2024).\n"
+            "- Borella et al. (2024), [The importance of an informed choice of "
+            "CO2-equivalence metrics for contrail avoidance]"
+            "(https://doi.org/10.5194/acp-24-9401-2024).\n"
+            "- [pycontrails and CoCiP documentation]"
+            "(https://py.contrails.org/), [ERA5 documentation]"
+            "(https://www.ecmwf.int/en/forecasts/dataset/ecmwf-reanalysis-v5), "
+            "and [NOAA GFS access through pycontrails]"
+            "(https://py.contrails.org/api/pycontrails.datalib.gfs.GFSForecast.html)."
+        )
+        st.markdown(
+            "**AI use acknowledgement:** Generative AI tools supported software "
+            "development, debugging, interface design, and editing. The project "
+            "author is responsible for reviewing and validating the code, "
+            "analysis, and research claims."
+        )
 
 
 class CoCiPExecutionError(RuntimeError):
@@ -917,6 +968,12 @@ def main() -> None:
             --surface: rgba(255,255,255,.88);
         }
         html, body, [data-testid="stAppViewContainer"] { min-height: 100%; }
+        html, body, [data-testid="stAppViewContainer"] {
+            font-family: "Source Sans", "Segoe UI", sans-serif;
+        }
+        h1, h2, h3, [data-testid="stHeading"] {
+            font-family: "Source Serif", Georgia, serif;
+        }
         .stApp {
             color: var(--ink);
             background-color: var(--paper);
@@ -1171,6 +1228,7 @@ def main() -> None:
         "Research use only · Outputs are exploratory and not validated for "
         "operational flight planning."
     )
+    _render_project_information()
     start_mode = st.radio(
         "How would you like to begin?",
         ["Explore a route · no upload", "Analyse my flight · upload data"],
