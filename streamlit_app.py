@@ -128,6 +128,61 @@ def _scenario_summary_for_display(summary: pd.DataFrame) -> pd.DataFrame:
     ]
 
 
+def _analysis_availability(
+    *,
+    flight_validated: bool,
+    weather_validated: bool,
+    cocip_completed: bool,
+) -> list[dict[str, str]]:
+    """Describe each analysis capability without collapsing them into a score."""
+    return [
+        {
+            "analysis": "Flight data",
+            "status": "Validated" if flight_validated else "Not validated",
+            "detail": (
+                "Required flight fields and route limits passed validation."
+                if flight_validated
+                else "Upload a flight file to check required fields and limits."
+            ),
+        },
+        {
+            "analysis": "Atmospheric data",
+            "status": "Compatible" if weather_validated else "Not checked",
+            "detail": (
+                "Required ERA5 fields and requested time coverage were accepted."
+                if weather_validated
+                else "Weather coverage is checked when a model run starts."
+            ),
+        },
+        {
+            "analysis": "Contrail model",
+            "status": "Completed" if cocip_completed else "Not run",
+            "detail": (
+                "CoCiP evaluated the baseline and altitude-offset cases."
+                if cocip_completed
+                else "CoCiP has not been run for this flight."
+            ),
+        },
+        {
+            "analysis": "Aircraft performance",
+            "status": "Not run",
+            "detail": (
+                "Fuel and time estimates are not part of this web-app run. "
+                "The separate OpenAP workflow requires a supported aircraft "
+                "and explicit engine information."
+            ),
+        },
+        {
+            "analysis": "Net climate comparison",
+            "status": "Unavailable",
+            "detail": (
+                "CoCiP energy forcing is not combined with additional CO2; "
+                "a shared climate metric and time horizon have not been set."
+            ),
+        },
+    ]
+
+
 def _runtime_secrets() -> tuple[str, str, str] | None:
     try:
         cds = st.secrets["cds"]
@@ -281,19 +336,149 @@ def _show_login(run_password: str) -> None:
 
 def main() -> None:
     st.set_page_config(
-        page_title="Contrail Research Prototype",
-        page_icon="✈",
+        page_title="Flight Climate Lab",
+        page_icon="✈️",
         layout="wide",
     )
-    st.title("Persistent Contrail Avoidance Research")
-    st.caption(
-        "Academic research prototype only. Results are exploratory and are "
-        "not validated for operational flight planning."
+    st.markdown(
+        """
+        <style>
+        :root {
+            --ink: #14243a;
+            --muted: #65758a;
+            --navy: #0c1d34;
+            --blue: #143c61;
+            --cyan: #62d8e8;
+            --lime: #d4f179;
+            --paper: #f3f6fa;
+            --line: #dce4ed;
+        }
+        .stApp { background: var(--paper); color: var(--ink); }
+        [data-testid="stHeader"] { background: transparent; }
+        .block-container {
+            max-width: 1420px;
+            padding-top: 1.5rem;
+            padding-bottom: 4rem;
+        }
+        .mission-hero {
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 2rem;
+            min-height: 240px;
+            margin: 0 0 1.8rem 0;
+            padding: 2.3rem 2.7rem;
+            border: 1px solid rgba(255,255,255,.14);
+            border-radius: 22px;
+            color: #f7fbff;
+            background:
+                radial-gradient(ellipse at 82% 15%, rgba(98,216,232,.23), transparent 34%),
+                linear-gradient(116deg, #0c1d34 0%, #143c61 70%, #1b5570 100%);
+            box-shadow: 0 18px 42px rgba(17,42,69,.14);
+        }
+        .mission-hero::after {
+            content: "";
+            position: absolute;
+            width: 420px;
+            height: 420px;
+            right: 10%;
+            top: 38%;
+            border: 1px solid rgba(98,216,232,.20);
+            border-radius: 50%;
+            box-shadow: 0 0 0 38px rgba(98,216,232,.035),
+                        0 0 0 78px rgba(98,216,232,.025);
+            pointer-events: none;
+        }
+        .mission-copy, .mission-mark { position: relative; z-index: 1; }
+        .mission-kicker {
+            margin-bottom: .75rem;
+            color: var(--cyan);
+            font-size: .72rem;
+            font-weight: 750;
+            letter-spacing: .16em;
+            text-transform: uppercase;
+        }
+        .mission-title {
+            max-width: 760px;
+            margin: 0;
+            color: #fff;
+            font-size: clamp(2rem, 4vw, 3.35rem);
+            font-weight: 700;
+            letter-spacing: -.045em;
+            line-height: 1.05;
+        }
+        .mission-subtitle {
+            max-width: 720px;
+            margin: .9rem 0 0 0;
+            color: #d5e3ef;
+            font-size: 1rem;
+            line-height: 1.6;
+        }
+        .mission-mark {
+            flex: 0 0 auto;
+            padding: .85rem 1rem;
+            border: 1px solid rgba(255,255,255,.2);
+            border-radius: 12px;
+            color: #d8e8f1;
+            background: rgba(5,20,37,.28);
+            font-size: .68rem;
+            font-weight: 700;
+            letter-spacing: .13em;
+            line-height: 1.7;
+            text-align: right;
+            text-transform: uppercase;
+        }
+        .mission-mark strong { color: var(--lime); font-size: 1.05rem; }
+        h2, h3 { color: var(--ink); letter-spacing: -.025em; }
+        [data-testid="stVerticalBlockBorderWrapper"] {
+            border-color: var(--line);
+            border-radius: 15px;
+            background: rgba(255,255,255,.82);
+            box-shadow: 0 4px 16px rgba(21,47,75,.035);
+        }
+        [data-testid="stFileUploaderDropzone"] {
+            border-color: #b9c9d8;
+            border-radius: 14px;
+            background: rgba(255,255,255,.75);
+        }
+        .stButton > button[kind="primary"] {
+            min-height: 3rem;
+            border: 0;
+            border-radius: 11px;
+            color: #092238;
+            background: var(--lime);
+            font-weight: 750;
+            box-shadow: 0 5px 14px rgba(94,130,32,.16);
+        }
+        .stButton > button[kind="primary"]:hover {
+            border: 0;
+            color: #092238;
+            background: #c5e762;
+        }
+        [data-testid="stAlert"] { border-radius: 13px; }
+        @media (max-width: 760px) {
+            .mission-hero { min-height: 205px; padding: 1.6rem; }
+            .mission-mark { display: none; }
+        }
+        </style>
+        <section class="mission-hero">
+          <div class="mission-copy">
+            <div class="mission-kicker">Aerospace research · Flight climate</div>
+            <h1 class="mission-title">Flight Climate Lab</h1>
+            <p class="mission-subtitle">Explore how flight paths interact with
+            the upper atmosphere. Compare CoCiP research scenarios with clear
+            reporting of what the data can—and cannot—tell us.</p>
+          </div>
+          <div class="mission-mark">Research prototype<br><strong>01 / A350</strong></div>
+        </section>
+        """,
+        unsafe_allow_html=True,
     )
-    st.write(
-        "Upload a flight CSV in the documented format to create baseline and "
-        "fixed-altitude-offset CoCiP results. Fuel estimation is not included "
-        "in this web app because it requires a verified engine variant."
+    st.caption(
+        "Research use only · Outputs are exploratory and not validated for "
+        "operational flight planning."
     )
     st.warning(
         "Only upload flight data you are authorized to share. The file is sent "
@@ -301,14 +486,16 @@ def main() -> None:
         "and does not save uploads to a permanent database, but the hosting "
         "provider operates the server."
     )
-    st.info(
-        f"Run limits: {MAX_UPLOAD_BYTES // (1024 * 1024)} MB per CSV, "
-        f"{MAX_WAYPOINTS} waypoints, at most "
-        f"{MAX_FLIGHT_DURATION_HOURS} hours per flight, a buffered weather "
-        f"area up to {MAX_WEATHER_AREA_LONGITUDE_DEGREES:g} degrees wide by "
-        f"{MAX_WEATHER_AREA_LATITUDE_DEGREES:g} degrees tall, one CoCiP "
-        "analysis attempt per browser session, and a 10-minute run timeout."
-    )
+    with st.expander("Data handling and analysis limits"):
+        st.write(
+            f"Uploads are limited to {MAX_UPLOAD_BYTES // (1024 * 1024)} MB, "
+            f"{MAX_WAYPOINTS} waypoints, and {MAX_FLIGHT_DURATION_HOURS} "
+            "hours. The buffered ERA5 area is limited to "
+            f"{MAX_WEATHER_AREA_LONGITUDE_DEGREES:g}° longitude by "
+            f"{MAX_WEATHER_AREA_LATITUDE_DEGREES:g}° latitude. The app allows "
+            "one run attempt per browser session and stops a run after "
+            "10 minutes."
+        )
 
     try:
         secrets = _runtime_secrets()
@@ -335,6 +522,11 @@ def main() -> None:
         st.session_state["flight_upload"] = None
         st.rerun()
 
+    st.subheader("Start a flight analysis")
+    st.caption(
+        "Upload a flight in the documented CSV format. We will validate the "
+        "trajectory before requesting weather or running CoCiP."
+    )
     uploaded_file = st.file_uploader(
         "Choose one flight CSV",
         type=["csv"],
@@ -349,7 +541,7 @@ def main() -> None:
 
     attempted = st.session_state.get("run_attempted", False)
     run_clicked = st.button(
-        "Run CoCiP baseline and altitude scenarios",
+        "Analyse flight",
         type="primary",
         disabled=uploaded_file is None or not consent or attempted,
     )
@@ -395,6 +587,24 @@ def main() -> None:
     st.write(
         f"UTC coverage: {result['start_utc']} to {result['end_utc']}"
     )
+    st.subheader("Analysis availability")
+    st.caption(
+        "Capabilities are shown separately so model results, unavailable "
+        "analyses, and assumptions remain visible."
+    )
+    availability = _analysis_availability(
+        flight_validated=True,
+        weather_validated=True,
+        cocip_completed=True,
+    )
+    status_columns = st.columns(3)
+    for index, item in enumerate(availability):
+        with status_columns[index % len(status_columns)]:
+            with st.container(border=True):
+                st.caption(item["analysis"])
+                st.markdown(f"**{item['status']}**")
+                st.caption(item["detail"])
+
     left, right = st.columns(2)
     with left:
         st.image(result["route_plot"], caption="Uploaded flight route")

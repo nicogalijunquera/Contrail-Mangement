@@ -6,6 +6,7 @@ from streamlit_app import (
     MAX_FLIGHT_DURATION_HOURS,
     MAX_UPLOAD_BYTES,
     MAX_WAYPOINTS,
+    _analysis_availability,
     _scenario_summary_for_display,
     validate_uploaded_flight,
     validate_weather_area,
@@ -112,6 +113,42 @@ class TestScenarioSummaryDisplay(unittest.TestCase):
             ],
         )
         self.assertEqual(display["Total energy forcing (J)"].tolist(), [100, 80, 120])
+
+
+class TestAnalysisAvailability(unittest.TestCase):
+    def test_keeps_unavailable_capabilities_separate(self):
+        availability = _analysis_availability(
+            flight_validated=True,
+            weather_validated=True,
+            cocip_completed=True,
+        )
+
+        self.assertEqual(
+            [item["status"] for item in availability],
+            ["Validated", "Compatible", "Completed", "Not run", "Unavailable"],
+        )
+        fuel = next(
+            item for item in availability
+            if item["analysis"] == "Aircraft performance"
+        )
+        climate = next(
+            item for item in availability
+            if item["analysis"] == "Net climate comparison"
+        )
+        self.assertIn("explicit engine information", fuel["detail"])
+        self.assertIn("shared climate metric and time horizon", climate["detail"])
+
+    def test_reports_pending_model_stages_before_a_run(self):
+        availability = _analysis_availability(
+            flight_validated=False,
+            weather_validated=False,
+            cocip_completed=False,
+        )
+
+        self.assertEqual(
+            [item["status"] for item in availability[:3]],
+            ["Not validated", "Not checked", "Not run"],
+        )
 
 
 if __name__ == "__main__":

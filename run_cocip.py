@@ -17,7 +17,7 @@ from analyze_cocip_scenarios import (
     HUMIDITY_SENSITIVITY_VALUES,
     summarize_humidity_sensitivity,
 )
-from cli_utils import prepare_output_paths, validate_run_name
+from cli_utils import file_sha256, prepare_output_paths, validate_run_name
 from era5_download import default_weather_cache_dir, download_era5_for_flight
 
 BASE = Path(__file__).resolve().parent
@@ -671,11 +671,19 @@ def main():
             acquisition_summary = "local GRIB files"
         common_summary = [
             f"Flight/scenario input: {flight_path.name}",
+            f"Flight/scenario SHA-256: {file_sha256(flight_path)}",
+            f"Python version: {sys.version.split()[0]}",
+            f"NumPy version: {np.__version__}",
+            f"pandas version: {pd.__version__}",
             f"pycontrails version: {pycontrails.__version__}",
             f"ERA5 acquisition: {acquisition_summary}",
             f"Pressure-level file(s): {pressure_file_summary}",
+            "Pressure-level SHA-256: "
+            + ", ".join(file_sha256(path) for path in pressure_files),
             "Pressure interpolation: disabled in strict mode",
             f"Radiation file(s): {radiation_file_summary}",
+            "Radiation SHA-256: "
+            + ", ".join(file_sha256(path) for path in radiation_files),
             "Requested ERA5 coverage (UTC): "
             f"{requested_times[0]} to {requested_times[-1]} hourly",
             f"Maximum contrail age: {args.max_contrail_age_hours} hours",

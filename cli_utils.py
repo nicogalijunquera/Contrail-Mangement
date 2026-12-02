@@ -1,8 +1,21 @@
 """Shared command-line helpers for safe output handling."""
 
+import hashlib
 from pathlib import Path
 import re
 from collections.abc import Iterable
+
+
+def file_sha256(path: Path, chunk_size: int = 1024 * 1024) -> str:
+    """Return the SHA-256 digest of a file without loading it all into memory."""
+    if chunk_size <= 0:
+        raise ValueError("Hash chunk size must be positive.")
+
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as source:
+        for chunk in iter(lambda: source.read(chunk_size), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def validate_run_name(value: str) -> str:

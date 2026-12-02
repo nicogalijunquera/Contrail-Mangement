@@ -185,6 +185,11 @@ recommendation. The app does not publish the A350 tutorial flight or its
 existing flight-derived outputs. It does not estimate fuel; an explicit engine
 variant is required by the project's fuel-model rules.
 
+The results view shows separate availability cards for flight-data validation,
+atmospheric compatibility, CoCiP completion, aircraft-performance analysis,
+and net climate comparison. A completed CoCiP run does not imply that the fuel
+or climate analyses were completed.
+
 Run the app locally from the project folder:
 
     .venv\Scripts\python.exe -m streamlit run streamlit_app.py
