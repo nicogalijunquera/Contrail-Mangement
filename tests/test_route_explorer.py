@@ -1,13 +1,30 @@
 from datetime import datetime, timezone
 import unittest
+from unittest.mock import patch
 
-from route_explorer import GFS_PRESSURE_LEVELS_HPA, build_route_scenarios
+from route_explorer import (
+    GFS_PRESSURE_LEVELS_HPA,
+    RouteExplorerError,
+    _check_gfs_dependencies,
+    build_route_scenarios,
+)
 
 
 class TestRouteScenarioBuilder(unittest.TestCase):
     def test_gfs_pressure_levels_are_supported_by_forecast_source(self):
         supported_levels = {300, 250, 200, 150}
         self.assertTrue(set(GFS_PRESSURE_LEVELS_HPA).issubset(supported_levels))
+
+    def test_reports_all_missing_gfs_dependencies_together(self):
+        def fake_find_spec(module):
+            return None if module in {"s3fs", "netCDF4"} else object()
+
+        with patch("route_explorer.importlib.util.find_spec", side_effect=fake_find_spec):
+            with self.assertRaises(RouteExplorerError) as caught:
+                _check_gfs_dependencies()
+
+        self.assertIn("netCDF4, s3fs", str(caught.exception))
+        self.assertIn("pycontrails[gfs]", str(caught.exception))
 
     def test_builds_labelled_great_circle_and_altitude_cases(self):
         scenarios, metrics = build_route_scenarios(

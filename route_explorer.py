@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import importlib.util
 import warnings
 
 import numpy as np
@@ -23,6 +24,14 @@ CRUISE_WINGSPAN_M = 64.75
 CRUISE_OFFSETS_FT = (1000, -1000, 2000, -2000)
 GFS_GRID_DEGREES = 1.0
 GFS_PRESSURE_LEVELS_HPA = (300, 250, 200, 150)
+GFS_OPTIONAL_MODULES = {
+    "cfgrib": "cfgrib",
+    "eccodes": "eccodes",
+    "netCDF4": "netCDF4",
+    "platformdirs": "platformdirs",
+    "s3fs": "s3fs",
+    "tqdm": "tqdm",
+}
 MAX_CONTRAIL_AGE_HOURS = 10
 
 # A small set of recognizable, geographically distributed route examples.
@@ -42,6 +51,22 @@ AIRPORTS: dict[str, tuple[str, float, float]] = {
 
 class RouteExplorerError(RuntimeError):
     """Actionable failure from route performance, forecast, or CoCiP stages."""
+
+
+def _check_gfs_dependencies() -> None:
+    """Fail once with the complete set of missing pycontrails GFS extras."""
+    missing = [
+        package
+        for module, package in GFS_OPTIONAL_MODULES.items()
+        if importlib.util.find_spec(module) is None
+    ]
+    if missing:
+        raise RouteExplorerError(
+            "The no-upload forecast needs pycontrails GFS dependencies that are "
+            f"missing: {', '.join(missing)}. Install the project's current "
+            "requirements.txt (which includes pycontrails[gfs]) and restart "
+            "the app."
+        )
 
 
 def _great_circle_distance_km(
@@ -150,6 +175,7 @@ def run_forecast_scenarios(
     horizon_years: int = 100,
 ) -> dict[str, object]:
     """Estimate fuel and run five CoCiP cases using current GFS forecast fields."""
+    _check_gfs_dependencies()
     try:
         fuel_waypoints, fuel_summary = estimate_scenario_fuel(scenarios)
     except (ValueError, KeyError, RuntimeError) as exc:
