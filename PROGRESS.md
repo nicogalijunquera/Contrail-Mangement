@@ -149,3 +149,9 @@ Current data-access notes, checked 2 December 2026:
 - Added an architecture section to `docs/index.html` showing the interface, data/trajectory inputs, science models and climate assessment modules, plus separate ERA5 upload and NOAA GFS scenario paths. The page states key model and operational boundaries.
 - No scientific calculations or model parameters changed. The LaTeX report was not changed because this increment updates presentation and architecture documentation only.
 - Validation: `py_compile` passed; all 13 focused Streamlit app tests passed; AppTest rendered both workflow selections and the route setup with zero exceptions (20-second timeout); the architecture HTML parsed and its navigation/app-instructions link were checked; `git diff --check` passed. Full route-model execution and hosted browser rendering were not part of this UI change.
+
+## 2 December 2026 globe contrast adjustment
+
+- Changed the globe's RHi waypoint scale from ocean-like blue/teal shades to a warm yellow-orange-coral-magenta-white ramp and matched the legend gradient to the modelled marker colours. Increased marker size and altitude slightly for visibility.
+- Visual-only change; no weather values, RHi thresholds, or analysis calculations changed.
+- Validation: focused Streamlit app tests and Python compilation passed; browser rendering was not checked here.

@@ -175,8 +175,8 @@ display:flex;gap:10px;align-items:stretch;color:#e4edf4;font:11px/1.3 system-ui,
 background:rgba(6,26,48,.82);border:1px solid rgba(113,191,185,.28);
 border-radius:12px;padding:12px 11px;backdrop-filter:blur(10px)}}
 #scale {{width:13px;height:190px;border-radius:8px;
-background:linear-gradient(to top,#46327e 0%,#365c8d 25%,#277f8e 50%,#4ac16d 75%,#fde725 100%);
-box-shadow:0 0 0 1px rgba(255,255,255,.28)}}
+background:linear-gradient(to top,#f4d35e 0%,#ee964b 25%,#f95738 50%,#e848a7 75%,#fff7ed 100%);
+box-shadow:0 0 0 1px rgba(255,255,255,.48),0 0 14px rgba(249,87,56,.18)}}
 #ticks {{height:190px;display:flex;flex-direction:column;justify-content:space-between;
 font-variant-numeric:tabular-nums;color:#e4edf4}}
 #legend-title {{writing-mode:vertical-rl;transform:rotate(180deg);font-size:10px;
@@ -195,7 +195,7 @@ html:fullscreen #globe-frame {{width:min(94vw,92vh,1200px);height:min(94vw,92vh,
 <div id="globe-frame"><div id="globe"></div></div>
 <script src="https://cdn.jsdelivr.net/npm/globe.gl@2.46.2"></script><script>
 const route={route_json}; const weather={weather_json};
-const colorStops=[[70,[70,50,126]],[90,[54,92,141]],[110,[39,127,142]],[130,[74,193,109]],[150,[253,231,37]]];
+const colorStops=[[70,[244,211,94]],[90,[238,150,75]],[110,[249,87,56]],[130,[232,72,167]],[150,[255,247,237]]];
 function rhiColor(raw){{const value=Number(raw);if(!Number.isFinite(value))return '#91a4b8';
  const pct=Math.max(70,Math.min(150,value*100));let i=0;while(i<colorStops.length-2&&pct>colorStops[i+1][0])i++;
  const [a,ca]=colorStops[i],[b,cb]=colorStops[i+1],f=(pct-a)/(b-a);
@@ -213,7 +213,7 @@ const globe=Globe()(document.getElementById('globe'))
  .pointsData(weather.length?weather:route)
  .pointLat(p=>p.latitude).pointLng(p=>p.longitude)
  .pointColor(p=>rhiColor(p.rhi))
- .pointRadius(0.17).pointAltitude(0.012)
+ .pointRadius(0.22).pointAltitude(0.018)
  .pointLabel(p=>{{const t=p.time||'Waypoint';const temp=p.air_temperature==null?'n/a':(Number(p.air_temperature)-273.15).toFixed(1)+' °C';const rhi=p.rhi==null?'n/a':(Number(p.rhi)*100).toFixed(0)+' %';const ef=p.ef==null?'n/a':Number(p.ef).toExponential(2)+' J';const wind=(p.u_wind==null||p.v_wind==null)?'n/a':Math.hypot(Number(p.u_wind),Number(p.v_wind)).toFixed(1)+' m/s';const persistent=p.persistent_1==null?'n/a':(Number(p.persistent_1)===1?'yes':'no');return '<b>'+t+'</b><br>Temperature: '+temp+'<br>RHi: '+rhi+'<br>Wind: '+wind+'<br>Persistent: '+persistent+'<br>CoCiP EF: '+ef;}});
 globe.pointOfView({{lat:{center_lat},lng:{center_lon},altitude:2.1}},0);
 const initialView={{lat:{center_lat},lng:{center_lon},altitude:2.1}};
