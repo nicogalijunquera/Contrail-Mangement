@@ -93,6 +93,7 @@ class TestScenarioSummaryDisplay(unittest.TestCase):
                 "altitude_offset_ft": [0.0, 1000.0, -2000.0],
                 "waypoint_count": [12, 12, 12],
                 "total_ef_j": [100.0, 80.0, 120.0],
+                "change_from_baseline_j": [0.0, -20.0, 20.0],
                 "change_from_baseline_pct": [0.0, -20.0, 20.0],
             }
         )
@@ -110,10 +111,28 @@ class TestScenarioSummaryDisplay(unittest.TestCase):
                 "Altitude offset (ft)",
                 "Waypoints",
                 "Total energy forcing (J)",
+                "Change vs baseline (J)",
                 "Change vs baseline (%)",
             ],
         )
         self.assertEqual(display["Total energy forcing (J)"].tolist(), [100, 80, 120])
+
+    def test_marks_percentage_change_undefined_when_baseline_is_zero(self):
+        summary = pd.DataFrame(
+            {
+                "scenario": ["baseline", "altitude_up_1000_ft"],
+                "altitude_offset_ft": [0.0, 1000.0],
+                "waypoint_count": [12, 12],
+                "total_ef_j": [0.0, 10.0],
+                "change_from_baseline_j": [0.0, 10.0],
+                "change_from_baseline_pct": [float("nan"), float("nan")],
+            }
+        )
+
+        display = _scenario_summary_for_display(summary)
+
+        self.assertEqual(display["Change vs baseline (%)"].tolist(), ["n/a", "n/a"])
+        self.assertEqual(display["Change vs baseline (J)"].tolist(), [0.0, 10.0])
 
 
 class TestAnalysisAvailability(unittest.TestCase):

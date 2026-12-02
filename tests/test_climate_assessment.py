@@ -38,6 +38,23 @@ class TestClimateAssessment(unittest.TestCase):
         result = assess_climate_scenarios(cocip, fuel).set_index("scenario")
         self.assertLess(result.loc["candidate", "avoided_contrail_co2e_kg_central"], 0)
 
+    def test_zero_baseline_forcing_still_allows_absolute_climate_comparison(self):
+        cocip = pd.DataFrame({
+            "scenario": ["baseline", "candidate"],
+            "total_ef_j": [0.0, 0.0],
+        })
+        fuel = pd.DataFrame({
+            "scenario": ["baseline", "candidate"],
+            "estimated_fuel_burn_kg": [1000.0, 1010.0],
+        })
+
+        result = assess_climate_scenarios(cocip, fuel).set_index("scenario")
+
+        self.assertEqual(
+            result.loc["candidate", "avoided_contrail_co2e_kg_central"], 0.0
+        )
+        self.assertGreater(result.loc["candidate", "net_co2e_change_kg_central"], 0.0)
+
     def test_requires_supported_horizon_and_matching_scenarios(self):
         with self.assertRaisesRegex(ValueError, "20 or 100"):
             assess_climate_scenarios(self.cocip, self.fuel, horizon_years=50)

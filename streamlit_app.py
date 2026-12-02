@@ -259,6 +259,13 @@ def validate_weather_area(
 
 def _scenario_summary_for_display(summary: pd.DataFrame) -> pd.DataFrame:
     display = summary.copy()
+    if "change_from_baseline_j" not in display:
+        baseline_rows = display.loc[display["scenario"] == "baseline", "total_ef_j"]
+        if baseline_rows.empty:
+            raise ValueError("Scenario summary is missing a baseline row.")
+        display["change_from_baseline_j"] = (
+            display["total_ef_j"] - float(baseline_rows.iloc[0])
+        )
     offsets = display["altitude_offset_ft"]
     display.insert(
         0,
@@ -271,11 +278,15 @@ def _scenario_summary_for_display(summary: pd.DataFrame) -> pd.DataFrame:
             )
         ),
     )
+    display["change_from_baseline_pct"] = display["change_from_baseline_pct"].map(
+        lambda value: f"{value:.1f}%" if np.isfinite(value) else "n/a"
+    )
     return display.rename(
         columns={
             "altitude_offset_ft": "Altitude offset (ft)",
             "waypoint_count": "Waypoints",
             "total_ef_j": "Total energy forcing (J)",
+            "change_from_baseline_j": "Change vs baseline (J)",
             "change_from_baseline_pct": "Change vs baseline (%)",
         }
     )[
@@ -284,6 +295,7 @@ def _scenario_summary_for_display(summary: pd.DataFrame) -> pd.DataFrame:
             "Altitude offset (ft)",
             "Waypoints",
             "Total energy forcing (J)",
+            "Change vs baseline (J)",
             "Change vs baseline (%)",
         ]
     ]
@@ -756,6 +768,15 @@ def _render_route_explorer() -> None:
         on="scenario",
         how="left",
     )
+    baseline_ef = float(
+        climate.loc[climate["scenario"] == "baseline", "total_ef_j"].iloc[0]
+    )
+    if baseline_ef == 0:
+        st.info(
+            "The baseline CoCiP energy forcing is zero, so percentage changes "
+            "are undefined. Absolute forcing, fuel and climate comparisons are "
+            "still shown."
+        )
     candidate = climate.loc[climate["net_co2e_change_kg_central"].idxmin()]
     if candidate["scenario"] == "baseline":
         st.success("The baseline is the lowest estimated climate-impact case among the tested altitude options.")

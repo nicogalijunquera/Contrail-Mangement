@@ -17,7 +17,11 @@ HUMIDITY_SENSITIVITY_VALUES = (0.97, 0.98, 1.0)
 
 
 def summarize_scenarios(data: pd.DataFrame) -> pd.DataFrame:
-    """Return each scenario's total CoCiP energy forcing and change from baseline."""
+    """Return scenario totals and changes from baseline.
+
+    Percentage changes are undefined when baseline energy forcing is zero; in
+    that case the absolute difference remains available and percentages are NaN.
+    """
     required = {"scenario", "altitude_offset_ft", "ef"}
     missing = sorted(required.difference(data.columns))
     if missing:
@@ -75,22 +79,21 @@ def summarize_scenarios(data: pd.DataFrame) -> pd.DataFrame:
         raise ValueError("Every scenario must contain the same number of waypoints.")
 
     baseline_total = totals["baseline"]
-    if baseline_total == 0:
-        raise ValueError(
-            "Baseline energy forcing is zero; percentage changes are undefined."
-        )
-
     rows = []
     for scenario in scenario_order:
         total_ef = totals[scenario]
+        absolute_change = total_ef - baseline_total
         rows.append(
             {
                 "scenario": scenario,
                 "altitude_offset_ft": offsets_by_scenario[scenario],
                 "waypoint_count": counts_by_scenario[scenario],
                 "total_ef_j": total_ef,
+                "change_from_baseline_j": absolute_change,
                 "change_from_baseline_pct": (
-                    (total_ef - baseline_total) / abs(baseline_total) * 100.0
+                    absolute_change / abs(baseline_total) * 100.0
+                    if baseline_total != 0
+                    else np.nan
                 ),
             }
         )

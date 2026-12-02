@@ -8,6 +8,7 @@ from analyze_cocip_scenarios import (
     summarize_humidity_sensitivity,
     summarize_scenarios,
 )
+from climate_assessment import assess_climate_scenarios
 from trajectory_scenarios import ALTITUDE_SCENARIOS
 
 
@@ -66,12 +67,34 @@ class TestSummarizeScenarios(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "must use offset 1000 ft"):
             summarize_scenarios(data)
 
-    def test_rejects_zero_baseline_forcing(self):
+    def test_keeps_absolute_comparison_when_baseline_forcing_is_zero(self):
         data = self.data.copy()
         data.loc[data["scenario"] == "baseline", "ef"] = 0.0
 
-        with self.assertRaisesRegex(ValueError, "percentage changes are undefined"):
-            summarize_scenarios(data)
+        summary = summarize_scenarios(data).set_index("scenario")
+
+        self.assertTrue(summary["change_from_baseline_pct"].isna().all())
+        self.assertEqual(summary.loc["baseline", "change_from_baseline_j"], 0.0)
+        self.assertEqual(
+            summary.loc["altitude_up_1000_ft", "change_from_baseline_j"], 30.0
+        )
+
+    def test_zero_baseline_summary_continues_into_climate_comparison(self):
+        data = self.data.copy()
+        data.loc[data["scenario"] == "baseline", "ef"] = 0.0
+        cocip_summary = summarize_scenarios(data)
+        fuel_summary = pd.DataFrame({
+            "scenario": list(dict(ALTITUDE_SCENARIOS)),
+            "estimated_fuel_burn_kg": [1000.0, 1001.0, 1002.0, 1003.0, 1004.0],
+        })
+
+        comparison = assess_climate_scenarios(cocip_summary, fuel_summary)
+
+        self.assertEqual(len(comparison), 5)
+        self.assertEqual(
+            float(comparison.loc[comparison["scenario"] == "baseline", "net_co2e_change_kg_central"].iloc[0]),
+            0.0,
+        )
 
     def test_summarizes_scenarios_separately_for_each_humidity_setting(self):
         settings = []
