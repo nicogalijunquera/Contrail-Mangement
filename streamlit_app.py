@@ -10,10 +10,14 @@ import tempfile
 
 import numpy as np
 import pandas as pd
+import pydeck as pdk
 import streamlit as st
 from streamlit.errors import StreamlitSecretNotFoundError
+from openap import prop
 
 from analyze_cocip_scenarios import summarize_scenarios
+from aircraft_performance import estimate_scenario_fuel
+from climate_assessment import assess_climate_scenarios
 from era5_download import cds_area_for_flight
 from process_flight import process_flight_csv
 from trajectory_scenarios import create_altitude_scenarios
@@ -218,6 +222,8 @@ def _run_analysis(
     *,
     cds_url: str,
     cds_key: str,
+    engine_type: str | None = None,
+    climate_horizon_years: int = 100,
 ) -> dict[str, object]:
     with tempfile.TemporaryDirectory(prefix="a350-contrail-") as temp_name:
         work_dir = Path(temp_name)
@@ -243,6 +249,8 @@ def _run_analysis(
         )
         validate_weather_area(clean_flight)
         scenarios = create_altitude_scenarios(clean_flight)
+        if engine_type:
+            scenarios["engine_type"] = engine_type
         scenario_path = work_dir / "visitor-scenarios.csv"
         scenarios.to_csv(scenario_path, index=False)
 
@@ -292,12 +300,45 @@ def _run_analysis(
             )
 
         scenario_summary = summarize_scenarios(pd.read_csv(result_path))
+        performance_summary = None
+        climate_summary = None
+        performance_note = (
+            "No engine was explicitly selected; fuel and climate comparison were not run."
+        )
+        if engine_type:
+            try:
+                _, performance_summary = estimate_scenario_fuel(
+                    pd.read_csv(scenario_path)
+                )
+                climate_summary = assess_climate_scenarios(
+                    scenario_summary,
+                    performance_summary,
+                    horizon_years=climate_horizon_years,
+                )
+                performance_note = str(
+                    performance_summary["research_quality_notes"].iloc[0]
+                )
+            except (ValueError, KeyError) as exc:
+                performance_note = f"OpenAP/climate comparison unavailable: {exc}"
         summary = summary_path.read_text(encoding="utf-8")
         summary = summary.replace(str(work_dir), "[temporary run directory]")
         summary = summary.replace(cds_key, "[redacted]")
         return {
             "scenario_csv": result_path.read_bytes(),
             "scenario_summary_csv": scenario_summary.to_csv(index=False),
+            "performance_summary_csv": (
+                performance_summary.to_csv(index=False)
+                if performance_summary is not None else None
+            ),
+            "climate_summary_csv": (
+                climate_summary.to_csv(index=False)
+                if climate_summary is not None else None
+            ),
+            "performance_note": performance_note,
+            "engine_type": engine_type,
+            "climate_horizon_years": climate_horizon_years,
+            "route_csv": clean_flight.to_csv(index=False),
+            "weather_source": "ERA5 reanalysis",
             "summary": summary,
             "route_plot": route_plot_path.read_bytes(),
             "altitude_plot": altitude_plot_path.read_bytes(),
@@ -344,14 +385,15 @@ def main() -> None:
         """
         <style>
         :root {
-            --ink: #14243a;
-            --muted: #65758a;
-            --navy: #0c1d34;
-            --blue: #143c61;
-            --cyan: #62d8e8;
-            --lime: #d4f179;
-            --paper: #f3f6fa;
-            --line: #dce4ed;
+            --ink: #172a45;
+            --muted: #61738a;
+            --navy: #082b54;
+            --blue: #164675;
+            --cyan: #35a98b;
+            --lime: #d4e9df;
+            --red: #d6283c;
+            --paper: #f3f6f4;
+            --line: #d8e2dd;
         }
         .stApp { background: var(--paper); color: var(--ink); }
         [data-testid="stHeader"] { background: transparent; }
@@ -374,8 +416,8 @@ def main() -> None:
             border-radius: 22px;
             color: #f7fbff;
             background:
-                radial-gradient(ellipse at 82% 15%, rgba(98,216,232,.23), transparent 34%),
-                linear-gradient(116deg, #0c1d34 0%, #143c61 70%, #1b5570 100%);
+                radial-gradient(ellipse at 82% 15%, rgba(53,169,139,.28), transparent 34%),
+                linear-gradient(116deg, #082b54 0%, #164675 72%, #146458 100%);
             box-shadow: 0 18px 42px rgba(17,42,69,.14);
         }
         .mission-hero::after {
@@ -385,16 +427,16 @@ def main() -> None:
             height: 420px;
             right: 10%;
             top: 38%;
-            border: 1px solid rgba(98,216,232,.20);
+            border: 1px solid rgba(53,169,139,.25);
             border-radius: 50%;
-            box-shadow: 0 0 0 38px rgba(98,216,232,.035),
-                        0 0 0 78px rgba(98,216,232,.025);
+            box-shadow: 0 0 0 38px rgba(53,169,139,.04),
+                        0 0 0 78px rgba(53,169,139,.025);
             pointer-events: none;
         }
         .mission-copy, .mission-mark { position: relative; z-index: 1; }
         .mission-kicker {
             margin-bottom: .75rem;
-            color: var(--cyan);
+            color: #69d5b7;
             font-size: .72rem;
             font-weight: 750;
             letter-spacing: .16em;
@@ -430,7 +472,8 @@ def main() -> None:
             text-align: right;
             text-transform: uppercase;
         }
-        .mission-mark strong { color: var(--lime); font-size: 1.05rem; }
+        .mission-mark strong { color: #f0b3bb; font-size: 1.05rem; }
+        .mission-mark::before { content: ""; display: block; height: 3px; margin-bottom: .65rem; background: var(--red); }
         h2, h3 { color: var(--ink); letter-spacing: -.025em; }
         [data-testid="stVerticalBlockBorderWrapper"] {
             border-color: var(--line);
@@ -447,15 +490,15 @@ def main() -> None:
             min-height: 3rem;
             border: 0;
             border-radius: 11px;
-            color: #092238;
-            background: var(--lime);
+            color: #fff;
+            background: var(--red);
             font-weight: 750;
-            box-shadow: 0 5px 14px rgba(94,130,32,.16);
+            box-shadow: 0 5px 14px rgba(214,40,60,.20);
         }
         .stButton > button[kind="primary"]:hover {
             border: 0;
-            color: #092238;
-            background: #c5e762;
+            color: #fff;
+            background: #b71f32;
         }
         [data-testid="stAlert"] { border-radius: 13px; }
         @media (max-width: 760px) {
@@ -533,6 +576,25 @@ def main() -> None:
         key="flight_upload",
         help="Use the documented raw flight CSV format. Maximum size: 5 MB.",
     )
+    engine_options: list[str] = []
+    if uploaded_file is not None:
+        try:
+            raw_preview = pd.read_csv(io.BytesIO(uploaded_file.getvalue()), nrows=2)
+            aircraft = str(raw_preview["ICAO Aircraft Type"].iloc[0]).strip().upper()
+            engine_options = list(prop.aircraft_engine_options(aircraft))
+        except (KeyError, IndexError, ValueError, TypeError):
+            pass
+    engine_choice = st.selectbox(
+        "OpenAP engine (optional; required for fuel and climate comparison)",
+        ["Not specified"] + engine_options,
+        help="Choose an engine explicitly. The app will not infer an engine variant.",
+    )
+    horizon_years = st.selectbox(
+        "Contrail CO₂-equivalence horizon",
+        [100, 20],
+        format_func=lambda value: f"GWP{value} · {value}-year horizon",
+        help="The metric horizon affects the comparison; select the one relevant to your research question.",
+    )
     consent = st.checkbox(
         "I am authorized to upload this flight data and understand it will be "
         "processed by the hosted app.",
@@ -551,12 +613,14 @@ def main() -> None:
             content = uploaded_file.getvalue()
             duration_hours = validate_uploaded_flight(content)
             with st.spinner(
-                "Validating the flight, retrieving ERA5, and running CoCiP..."
+                "Validating the flight, retrieving ERA5 reanalysis, and running CoCiP..."
             ):
                 result = _run_analysis(
                     content,
                     cds_url=cds_url,
                     cds_key=cds_key,
+                    engine_type=(engine_choice if engine_choice != "Not specified" else None),
+                    climate_horizon_years=horizon_years,
                 )
             result["duration_hours"] = duration_hours
             st.session_state["run_result"] = result
@@ -597,6 +661,25 @@ def main() -> None:
         weather_validated=True,
         cocip_completed=True,
     )
+    if result["performance_summary_csv"] is not None:
+        availability[3]["status"] = "Estimated"
+        availability[3]["detail"] = (
+            f"OpenAP estimates use the selected {result['engine_type']} engine; "
+            "see the model limitations below."
+        )
+    else:
+        availability[3]["detail"] = str(result["performance_note"])
+    if result["climate_summary_csv"] is not None:
+        availability[4]["status"] = "Estimated"
+        availability[4]["detail"] = (
+            f"Simplified GWP{result['climate_horizon_years']} comparison available "
+            "with a stated ERF/RF sensitivity interval."
+        )
+    else:
+        availability[4]["detail"] = (
+            "Unavailable until an OpenAP-compatible engine is selected and "
+            "the input flight state passes model checks."
+        )
     status_columns = st.columns(3)
     for index, item in enumerate(availability):
         with status_columns[index % len(status_columns)]:
@@ -605,10 +688,41 @@ def main() -> None:
                 st.markdown(f"**{item['status']}**")
                 st.caption(item["detail"])
 
-    left, right = st.columns(2)
-    with left:
-        st.image(result["route_plot"], caption="Uploaded flight route")
-    with right:
+    st.subheader("Route and atmospheric context")
+    st.caption(
+        "The route shown is the uploaded cruise segment. Weather inputs are "
+        "ERA5 reanalysis for the flight timestamps, not a current forecast."
+    )
+    route = pd.read_csv(io.StringIO(result["route_csv"]))
+    coordinates = route[["longitude", "latitude"]].astype(float).values.tolist()
+    route_layer = pdk.Layer(
+        "PathLayer", data=[{"path": coordinates}], get_path="path",
+        get_color=[214, 40, 60], get_width=180, width_min_pixels=3,
+    )
+    waypoint_layer = pdk.Layer(
+        "ScatterplotLayer", data=route, get_position="[longitude, latitude]",
+        get_fill_color=[8, 43, 84, 190], get_radius=3000,
+        radius_min_pixels=4, radius_max_pixels=9, pickable=True,
+    )
+    st.pydeck_chart(
+        pdk.Deck(
+            layers=[route_layer, waypoint_layer],
+            initial_view_state=pdk.ViewState(
+                latitude=float(route["latitude"].mean()),
+                longitude=float(route["longitude"].mean()),
+                zoom=3,
+                pitch=0,
+            ),
+            tooltip={"text": "Time: {time}\nAltitude: {altitude} m"},
+            map_style="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+        ),
+        use_container_width=True,
+    )
+    st.caption(
+        f"Weather source: {result['weather_source']} · "
+        f"{result['start_utc']} to {result['end_utc']}"
+    )
+    with st.expander("Flight altitude profile"):
         st.image(result["altitude_plot"], caption="Uploaded flight altitude")
 
     st.subheader("Altitude scenario comparison")
@@ -618,9 +732,8 @@ def main() -> None:
         "baseline result."
     )
     st.caption(
-        "This is a comparison of model outputs only. It is not a fuel-penalty "
-        "estimate, a net climate-benefit assessment, or an operational "
-        "recommendation."
+        "Fixed cruise offsets retain the observed timestamps and horizontal "
+        "track. They do not represent transition fuel or operational feasibility."
     )
     scenario_summary = _scenario_summary_for_display(
         pd.read_csv(io.StringIO(result["scenario_summary_csv"]))
@@ -644,6 +757,41 @@ def main() -> None:
             ),
         },
     )
+    if result["climate_summary_csv"] is not None:
+        climate = pd.read_csv(io.StringIO(result["climate_summary_csv"]))
+        st.subheader("Fuel and climate comparison")
+        st.caption(
+            f"OpenAP estimates for the explicitly selected {result['engine_type']} "
+            f"engine are compared with CoCiP EF using a simplified GWP{result['climate_horizon_years']} "
+            "energy-forcing method. Positive net CO₂e change indicates a worse "
+            "combined estimate. ERF/RF sensitivity does not include weather, "
+            "model or aircraft uncertainty."
+        )
+        climate_display = climate.rename(columns={
+            "scenario": "Scenario",
+            "additional_fuel_kg": "Additional fuel (kg)",
+            "additional_combustion_co2_kg": "Additional combustion CO₂ (kg)",
+            "avoided_contrail_co2e_kg_central": "Avoided contrail CO₂e, central (kg)",
+            "net_co2e_change_kg_central": "Net CO₂e change, central (kg)",
+            "net_co2e_change_kg_low": "Net CO₂e lower bound (kg)",
+            "net_co2e_change_kg_high": "Net CO₂e upper bound (kg)",
+        })[[
+            "Scenario", "Additional fuel (kg)",
+            "Additional combustion CO₂ (kg)",
+            "Avoided contrail CO₂e, central (kg)",
+            "Net CO₂e change, central (kg)",
+            "Net CO₂e lower bound (kg)", "Net CO₂e upper bound (kg)",
+        ]]
+        st.dataframe(climate_display, hide_index=True, use_container_width=True)
+        st.download_button(
+            "Download fuel and climate comparison",
+            data=result["climate_summary_csv"],
+            file_name="fuel_climate_comparison.csv",
+            mime="text/csv",
+        )
+    else:
+        st.info(f"Fuel/climate comparison not available: {result['performance_note']}")
+    st.caption(f"Aircraft-performance status: {result['performance_note']}")
     st.download_button(
         "Download scenario comparison",
         data=result["scenario_summary_csv"],
@@ -659,6 +807,15 @@ def main() -> None:
     )
     with st.expander("CoCiP run summary"):
         st.text(result["summary"])
+    with st.expander("Research sources and method"):
+        st.markdown("""
+        - [Teoh et al. (2024), *Global aviation contrail climate effects from 2019 to 2021*](https://doi.org/10.5194/acp-24-6071-2024) — simplified GWP energy-forcing conversion and ERF/RF sensitivity.
+        - [Borella et al. (2024), *The importance of an informed choice of CO₂-equivalence metrics for contrail avoidance*](https://doi.org/10.5194/acp-24-9401-2024) — metric and horizon dependence.
+        - [pycontrails CoCiP documentation](https://py.contrails.org/api/pycontrails.models.cocip.Cocip.html) — model implementation and inputs.
+        - [ECMWF ERA5 documentation](https://www.ecmwf.int/en/forecasts/dataset/ecmwf-reanalysis-v5) — reanalysis provenance.
+
+        This is a simplified research estimate, not a full climate-response simulation or a route recommendation. OpenAP represents a generic performance model; the uploaded route is only a cruise segment. Fuel-derived CO₂ excludes lifecycle emissions and non-CO₂ effects.
+        """)
 
 
 if __name__ == "__main__":

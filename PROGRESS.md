@@ -9,7 +9,8 @@ Last reviewed: 2 December 2026
 - `trajectory_scenarios.py` creates geometry-only constant altitude offsets. It retains recorded timestamps and horizontal positions; it does not create climb/descent transitions or establish operational feasibility.
 - `aircraft_performance.py` provides a separate OpenAP fuel estimate when aircraft, engine, and state inputs satisfy its checks. Its generic A359 fuel-curve fallback and missing transition fuel mean outputs remain assumption-dependent estimates.
 - `analyze_cocip_scenarios.py` sums waypoint `ef` outputs and reports changes from baseline. This is model energy forcing, not a compatible CO2-equivalent climate balance.
-- `streamlit_app.py` validates an uploaded flight, runs CoCiP for the baseline and fixed-offset scenarios, and exposes plots and downloadable model outputs. It now has an aerospace-themed landing hero, clearer upload and limits sections, consistent card/button styling, and separate availability cards for flight input, atmospheric data, CoCiP, aircraft performance, and net climate comparison. It does not run the OpenAP fuel analysis or combine fuel emissions and contrail impact.
+- `streamlit_app.py` validates an uploaded flight, runs CoCiP for the baseline and fixed-offset scenarios, and exposes downloadable model outputs. The interface now uses a Brunel-inspired navy, green and red palette, an interactive route map, explicit weather provenance, separate analysis status cards, and project research sources. With an explicitly selected supported engine it runs OpenAP estimates and a simplified GWP20/GWP100 energy-forcing comparison against direct combustion CO2. Forecast weather is not integrated; the app uses ERA5 reanalysis.
+- `climate_assessment.py` converts signed CoCiP energy-forcing differences to a simplified GWP-style CO2-equivalent estimate using Teoh et al. (2024), alongside OpenAP fuel-derived direct CO2 and an ERF/RF interval of 0.21–0.59 around the published central value 0.42. This is not a full climate-response model and does not propagate meteorological, CoCiP or aircraft-performance uncertainty.
 - The MATLAB Monte Carlo model separates ISSR occurrence, forecast classification, contrail formation, persistence, and manoeuvre-triggered costs. Its inputs are explicitly illustrative and it is not coupled to the Python flight/weather workflow.
 - The LaTeX report uses XeLaTeX, Arial, and BibLaTeX author-date citations. Its current chapters discuss the research context and proposed trade-offs; they do not yet document the Python workflow or report project-generated analysis results.
 
@@ -20,7 +21,8 @@ Last reviewed: 2 December 2026
 - CoCiP results depend on model settings, reanalysis inputs, and the pycontrails implementation. `rhi_adj` sensitivity is available, but it is not a complete atmospheric uncertainty analysis.
 - Constant altitude offsets omit transition profiles and do not establish ATC clearance, aircraft limits, or fuel penalties.
 - OpenAP outputs are model estimates, not measured aircraft performance. The A359 fallback curve and omitted climb/descent transitions need particular care in interpretation.
-- CoCiP `ef` changes cannot be described as a net climate benefit without compatible climate metrics, time horizons, and a defensible additional-CO2 estimate.
+- The app's CoCiP/OpenAP climate comparison uses a declared GWP20 or GWP100 horizon and an explicit engine, but remains a simplified energy-forcing estimate; fixed altitude offsets omit transition fuel and uncertainties beyond ERF/RF are not propagated.
+- ERA5 is retrospective reanalysis, not current forecast weather. The app does not yet retrieve live flights, forecast GFS, compute route alternatives, estimate elapsed-time changes, or monetize fuel/delay costs.
 - MATLAB scenario probabilities, fuel penalties, and avoided-impact distributions are placeholders, not empirical findings.
 
 ## Review priorities
@@ -78,8 +80,17 @@ Current data-access notes, checked 2 December 2026:
 
 ## Next development priorities
 
-1. Extend the visual system into the mission/results layout, then improve route and atmospheric views while keeping the existing calculations separate from presentation.
-2. Scope a retrospective route comparison with authorized historical tracks and time-matched reanalysis before attempting a live feed.
-3. Decide the climate metric/time horizon and decision rule only after reviewing the available CoCiP outputs, fuel estimates, and scientific sources; do not infer a net benefit from `ef` alone.
-4. Select a live-flight data provider only after confirming access rights, coverage, credit/cost implications, and data-retention limits. Keep the existing untracked `AI_handoff.zip` untouched.
-5. Update the report only when an implementation or verified result provides concrete material to document, preserving existing prose and reference conventions.
+1. Integrate a forecast weather source compatible with CoCiP (e.g. GFS) and display forecast valid times separately from historical ERA5; validate time coverage and fields before computing.
+2. Add a locally sampled weather/contrail context visualization from the actual model outputs, including signed EF and formation/persistence indicators.
+3. Develop physically plausible climb/cruise/descent scenarios before interpreting OpenAP candidate fuel changes as a maneuver penalty.
+4. Scope retrospective route alternatives and then live-flight access only after provider access rights, costs, coverage and retention rules are established.
+5. Update the LaTeX methodology and limitations when the GWP comparison has been reviewed and the implementation is stable; preserve existing prose and reference conventions.
+
+## 2 December 2026 dashboard increment
+
+- Implemented a Brunel-inspired navy/green/red theme without reproducing the university crest/logo; added an interactive map of the uploaded cruise track with time/altitude tooltips.
+- Added explicit supported-engine selection for OpenAP and GWP20/GWP100 selection. No engine is inferred. When the performance estimate passes, app results include fuel delta, direct combustion CO2, avoided contrail CO2e, net CO2e change, and a central estimate plus ERF/RF sensitivity bounds.
+- The conversion follows Teoh et al. (2024), equations 11–12: multiply the CoCiP RF-based energy forcing by ERF/RF (central 0.42; sensitivity 0.21–0.59), then divide by horizon-specific CO2 energy forcing. The result is labelled a simplified estimate, not a definitive per-flight climate response.
+- Added source links in the app for Teoh et al. (2024), Borella et al. (2024), CoCiP documentation, and ECMWF ERA5 documentation. No report prose or bibliography was edited in this increment.
+- Tests: `python -m unittest discover -s tests` passed (68 tests); Streamlit AppTest reached the expected missing-host-secrets message with zero exceptions; `git diff --check` passed before the final status-card refinement.
+- Remaining limitation: weather displayed/used by this workflow is ERA5 reanalysis aligned with the uploaded historical timestamps. It is not a current forecast, and the app does not yet offer flight lookup or route optimization.

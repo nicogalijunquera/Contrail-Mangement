@@ -63,6 +63,18 @@ Copernicus Climate Data Store (CDS). A separate script creates simple
 altitude-offset trajectory candidates. Those candidates do not calculate
 aircraft performance, fuel use, contrail formation, or climate impact.
 
+The Streamlit interface is an upload-based research dashboard. It displays an
+interactive map of the uploaded cruise segment and labels the weather source as
+ERA5 reanalysis. It does not show live weather forecasts or retrieve arbitrary
+live flights. For an optional fuel/climate comparison, select an OpenAP engine
+explicitly in the interface; the application does not infer an engine. It then
+compares OpenAP scenario fuel estimates and direct combustion CO2 with CoCiP
+energy forcing using a selected GWP20 or GWP100 horizon and a published ERF/RF
+sensitivity interval. This is a simplified research estimate, not a full
+climate-response calculation. Fixed-altitude offsets omit climb/descent fuel,
+and the source data represent only a cruise segment. See `PROGRESS.md` for the
+current implementation status and outstanding forecast/trajectory work.
+
 ## 5. Generate candidate altitude trajectories
 
 After running `process_flight.py`, create a baseline and four candidate
