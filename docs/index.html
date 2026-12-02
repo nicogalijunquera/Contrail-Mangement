@@ -131,6 +131,10 @@
     .credits p { color:#a9bec7;font-size:12px;line-height:1.8; }
     footer { display:flex;justify-content:space-between;align-items:center;padding:23px 10vw;background:#061827;color:#8399a4;font:9px var(--mono);letter-spacing:.08em;text-transform:uppercase; }
     footer a { color:var(--mint); }
+    .footer-brand { display:flex;align-items:center;gap:13px; }
+    .footer-brand .brand-rule { width:2px;height:28px;background:var(--coral); }
+    .footer-brand a { color:#f3f7f8;font:700 11px var(--display);letter-spacing:.03em;text-transform:none; }
+    .footer-brand small { display:block;margin-top:3px;color:#8399a4;font:8px var(--mono);letter-spacing:.12em;text-transform:uppercase; }
     @media(max-width:900px) { .hero-copy{margin-left:7vw;width:57%}.orbit-wrap{right:-22vw;width:78vw;opacity:.75}.signal-strip{padding:0 5vw}section.content{padding:90px 7vw}.intro-grid{gap:5vw}.flow{grid-template-columns:1fr 15px 1fr 15px 1fr}.flow-node{padding:12px 9px}.flow-node b{font-size:12px}.mode-card{padding:28px}.mode-card a{left:28px} }
     @media(max-width:650px) { .topbar{height:70px;padding:0 22px}.brand{font-size:10px}.nav{gap:14px}.nav a:not(.nav-cta){display:none}.nav .nav-cta{padding:9px 11px;font-size:11px}.hero{height:auto;min-height:860px;align-items:flex-start}.hero-copy{width:auto;margin:0;padding:145px 25px 0}.hero-copy p{font-size:14px}.hero-actions{gap:16px}.orbit-wrap{top:auto;right:-20vw;bottom:-70px;width:115vw;transform:none;opacity:.75}.hero-index{right:24px;bottom:22px}.signal-strip{grid-template-columns:1fr 1fr;padding:0 22px}.signal{padding:20px 12px;border-bottom:1px solid rgba(255,255,255,.1)}.signal:first-child{padding-left:12px}.signal:nth-child(2){border-right:0}.signal:nth-child(3){padding-left:12px}.intro-grid,.mode-grid,.source-grid,.credits{grid-template-columns:1fr}.intro-grid{gap:38px}.modes-head{display:block}.modes-head .section-lead{margin-top:20px}.flow{grid-template-columns:1fr;gap:8px}.flow-arrow{transform:rotate(90deg)}.flow-node{min-height:auto}.flow-node b{margin-top:8px}.flow-node small{margin-top:3px}.method-card{padding:20px}.mode-card{min-height:340px}.scope-grid{grid-template-columns:1fr}.scope-cell{min-height:145px}.credits{gap:12px;margin-top:45px}section.content{padding:75px 24px}footer{padding:20px 24px;display:block;line-height:2} }
     @media(prefers-reduced-motion:reduce) { *,*:before,*:after{scroll-behavior:auto!important;transition:none!important} }
@@ -199,6 +203,6 @@
       <div class="credits"><div><b>Project author</b><p>Nicolas Gali<br>MEng Aerospace Engineering · Brunel University London</p></div><div><b>AI use acknowledgement</b><p>Generative AI tools supported software development, debugging and interface design. The project author is responsible for reviewing and validating the code, analysis and research claims.</p></div></div>
     </section>
   </main>
-  <footer><span>Flight Climate Lab · MEng research prototype</span><a href="https://github.com/nicogalijunquera/Contrail-Mangement">Source repository ↗</a></footer>
+  <footer><div class="footer-brand"><span class="brand-rule" aria-hidden="true"></span><div><a href="https://www.brunel.ac.uk/">Brunel University London</a><small>Flight Climate Lab · MEng research prototype</small></div></div><a href="https://github.com/nicogalijunquera/Contrail-Mangement">Source repository ↗</a></footer>
 </body>
 </html>

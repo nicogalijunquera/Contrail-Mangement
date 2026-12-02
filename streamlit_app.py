@@ -148,11 +148,21 @@ def _globe_html(
     route_json = json.dumps(route_records).replace("<", "\\u003c")
     weather_json = json.dumps(weather_records).replace("<", "\\u003c")
     center_lat = float(route["latitude"].mean())
-    center_lon = float(route["longitude"].mean())
+    longitude_radians = np.radians(route["longitude"].astype(float).to_numpy())
+    center_lon = float(np.degrees(np.arctan2(
+        np.sin(longitude_radians).mean(), np.cos(longitude_radians).mean()
+    )))
     weather_label = html.escape(weather_source)
     return f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"><style>
-html,body,#globe {{ width:100%;height:100%;margin:0;background:#061a30;overflow:hidden; }}
+html,body {{ width:100%;height:100%;min-height:100%;margin:0;background:#061a30;overflow:hidden; }}
+body {{ position:relative; }}
+#globe-frame {{ position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+width:min(100vw,100vh,740px);height:min(100vw,100vh,740px);overflow:hidden;
+border:1px solid rgba(113,191,185,.26);border-radius:24px;
+background:radial-gradient(circle at 50% 50%,#0b2944 0%,#061a30 72%);
+box-shadow:0 24px 70px rgba(0,0,0,.32),inset 0 0 50px rgba(76,180,171,.07);}}
+#globe {{ width:100%;height:100%; }}
 #badge {{position:absolute;z-index:2;left:20px;top:18px;color:#d8e8f1;
 font:600 11px/1.5 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;
 background:rgba(6,26,48,.72);border:1px solid rgba(113,191,185,.35);
@@ -171,16 +181,18 @@ box-shadow:0 0 0 1px rgba(255,255,255,.28)}}
 font-variant-numeric:tabular-nums;color:#e4edf4}}
 #legend-title {{writing-mode:vertical-rl;transform:rotate(180deg);font-size:10px;
 font-weight:700;letter-spacing:.05em;color:#b9d7d3;margin-right:2px}}
-#controls {{position:absolute;right:20px;top:18px;z-index:3}}
-#reset-view {{border:1px solid rgba(113,191,185,.32);border-radius:9px;padding:8px 11px;
+#controls {{position:absolute;right:20px;top:18px;z-index:3;display:flex;gap:8px}}
+#reset-view,#fullscreen-view {{border:1px solid rgba(113,191,185,.32);border-radius:9px;padding:8px 11px;
 color:#e4edf4;background:rgba(6,26,48,.78);font:600 11px system-ui,sans-serif;
 cursor:pointer;backdrop-filter:blur(10px)}}
-#reset-view:hover {{background:rgba(22,70,117,.94);border-color:#69d3bb}}
-@media(max-width:600px) {{#legend {{right:8px;top:52%;padding:8px 7px}} #scale,#ticks {{height:145px}} #controls {{right:8px}}}}
+#reset-view:hover,#fullscreen-view:hover {{background:rgba(22,70,117,.94);border-color:#69d3bb}}
+html:fullscreen #globe-frame {{width:min(94vw,92vh,1200px);height:min(94vw,92vh,1200px);border-radius:28px}}
+@media(max-width:600px) {{#legend {{right:8px;top:52%;padding:8px 7px}} #scale,#ticks {{height:145px}} #controls {{right:8px;top:66px;flex-direction:column;align-items:flex-end}} #badge {{left:8px;top:8px;font-size:9px;padding:7px 8px}} #hint {{left:8px;right:8px;bottom:8px;text-align:center;font-size:9px}} #globe-frame {{border-radius:18px}}}}
 </style></head><body><div id="badge">A350 · route &nbsp; <b>{weather_label}</b></div>
 <div id="legend"><span id="legend-title">RHi · %</span><div id="scale"></div><div id="ticks"><span>150</span><span>130</span><span>110</span><span>90</span><span>70</span></div></div>
-<div id="controls"><button id="reset-view" type="button">Reset globe view</button></div>
-<div id="hint">Drag to rotate · scroll to zoom · hover a waypoint for weather</div><div id="globe"></div>
+<div id="controls"><button id="reset-view" type="button">Reset globe view</button><button id="fullscreen-view" type="button" aria-label="Open globe full screen">Expand globe ↗</button></div>
+<div id="hint">Drag to rotate · scroll to zoom · hover a waypoint for weather · Esc to exit fullscreen</div>
+<div id="globe-frame"><div id="globe"></div></div>
 <script src="https://cdn.jsdelivr.net/npm/globe.gl@2.46.2"></script><script>
 const route={route_json}; const weather={weather_json};
 const colorStops=[[70,[70,50,126]],[90,[54,92,141]],[110,[39,127,142]],[130,[74,193,109]],[150,[253,231,37]]];
@@ -193,7 +205,7 @@ const globe=Globe()(document.getElementById('globe'))
  .bumpImageUrl('https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-topology.png')
  .backgroundImageUrl('https://cdn.jsdelivr.net/npm/three-globe/example/img/night-sky.png')
  .showAtmosphere(true).atmosphereColor('#56c9c2').atmosphereAltitude(0.18)
- .width(window.innerWidth).height(window.innerHeight)
+ .width(document.getElementById('globe').clientWidth).height(document.getElementById('globe').clientHeight)
  .pathsData([{{coords:route.map(p=>[p.latitude,p.longitude])}}])
  .pathPointLat((p)=>p[0]).pathPointLng((p)=>p[1])
  .pathColor(()=> '#e84557').pathStroke(2.2).pathDashLength(0.12)
@@ -208,8 +220,28 @@ const initialView={{lat:{center_lat},lng:{center_lon},altitude:2.1}};
 const controls=globe.controls(); controls.enableRotate=true; controls.enableZoom=true;
 controls.autoRotate=false;
 document.getElementById('reset-view').addEventListener('click',()=>globe.pointOfView(initialView,700));
-window.addEventListener('resize',()=>globe.width(window.innerWidth).height(window.innerHeight));
+const globeElement=document.getElementById('globe');
+const resizeGlobe=()=>globe.width(globeElement.clientWidth).height(globeElement.clientHeight);
+new ResizeObserver(resizeGlobe).observe(globeElement);
+window.addEventListener('resize',resizeGlobe);
+const fullscreenButton=document.getElementById('fullscreen-view');
+fullscreenButton.addEventListener('click',async()=>{{
+ try {{ if(document.fullscreenElement) await document.exitFullscreen();
+ else await document.documentElement.requestFullscreen(); }}
+ catch(error) {{ fullscreenButton.textContent='Use browser fullscreen'; }}
+}});
+document.addEventListener('fullscreenchange',()=>{{
+ fullscreenButton.textContent=document.fullscreenElement?'Exit fullscreen':'Expand globe ↗';
+ setTimeout(resizeGlobe,100);
+}});
 </script></body></html>"""
+
+
+@st.dialog("Expanded route globe", width="large")
+def _show_expanded_globe(route: pd.DataFrame, weather: pd.DataFrame, source: str) -> None:
+    """Open the route and weather globe in a larger, focused app view."""
+    st.caption("Drag to rotate · scroll to zoom · hover a waypoint for weather. Press Esc to close this view.")
+    st.components.v1.html(_globe_html(route, weather, source), height=800, scrolling=False)
 
 
 def _render_project_information() -> None:
@@ -757,6 +789,8 @@ def _render_route_explorer() -> None:
     )
     route = pd.read_csv(io.StringIO(result["route_csv"]))
     weather = pd.read_csv(io.StringIO(result["weather_csv"]))
+    if st.button("Expand interactive globe", key="expand_route_globe"):
+        _show_expanded_globe(route, weather, result["weather_source"])
     st.components.v1.html(
         _globe_html(route, weather, result["weather_source"]),
         height=600,
@@ -1063,6 +1097,11 @@ def main() -> None:
         .orbit-ring { fill: none; stroke: rgba(166,240,207,.16); stroke-width: 1; }
         .globe-grid { fill: none; stroke: rgba(166,240,207,.23); stroke-width: 1; }
         .flight-line { fill: none; stroke: #fb786f; stroke-width: 2; stroke-dasharray: 4 8; }
+        .contrail-haze { fill: none; stroke: #e8f5ff; stroke-width: 16; stroke-linecap: round; opacity: .18; filter: url(#contrailBlur); animation: contrail-breathe 5s ease-in-out infinite alternate; }
+        .contrail-body { fill: none; stroke: url(#contrailFade); stroke-width: 5; stroke-linecap: round; opacity: .78; }
+        .contrail-core { fill: none; stroke: #f1f8ff; stroke-width: 1.5; stroke-linecap: round; opacity: .72; }
+        @keyframes contrail-breathe { from { opacity: .11; } to { opacity: .26; } }
+        @media (prefers-reduced-motion: reduce) { .contrail-haze { animation: none; } }
         .flight-point { fill: #a6f0cf; stroke: #082b54; stroke-width: 4; }
         .workflow-intro { margin: 1.5rem 0 .35rem; color: #61738a; font-size: .92rem; }
         .workflow-card {
@@ -1267,6 +1306,8 @@ def main() -> None:
             <svg viewBox="0 0 440 360" role="presentation">
               <defs>
                 <radialGradient id="globeFill" cx="32%" cy="28%"><stop offset="0" stop-color="#2a7180"/><stop offset=".48" stop-color="#164664"/><stop offset="1" stop-color="#06182a"/></radialGradient>
+                <linearGradient id="contrailFade" x1="146" y1="161" x2="283" y2="135" gradientUnits="userSpaceOnUse"><stop stop-color="#d9edff" stop-opacity=".12"/><stop offset=".52" stop-color="#f5faff" stop-opacity=".8"/><stop offset="1" stop-color="#d9edff" stop-opacity=".38"/></linearGradient>
+                <filter id="contrailBlur" x="-30%" y="-100%" width="160%" height="300%"><feGaussianBlur stdDeviation="5"/></filter>
                 <clipPath id="globeClip"><circle cx="220" cy="180" r="126"/></clipPath>
               </defs>
               <ellipse class="orbit-ring" cx="220" cy="180" rx="195" ry="71" transform="rotate(-23 220 180)"/>
@@ -1280,6 +1321,9 @@ def main() -> None:
                 <path d="M100 137 132 116l21-29 23 9 20-17 20 17 19-5 20 21 26 9 13 23-18 14-26-2-14 22-24 3-13 25-27-7-14-19-23 2-12-20-26-5-5-19z" fill="#87c9a8" opacity=".37"/>
                 <path d="M227 207 255 211l17 23-8 20 12 20-11 26-18 16-7-27-13-17 4-23-10-17z" fill="#87c9a8" opacity=".31"/>
               </g>
+              <path class="contrail-haze" d="M146 161Q208 92 283 135"/>
+              <path class="contrail-body" d="M146 161Q208 92 283 135"/>
+              <path class="contrail-core" d="M146 161Q208 92 283 135"/>
               <path class="flight-line" d="M146 161Q208 92 283 135"/>
               <circle class="flight-point" cx="146" cy="161" r="5"/><circle class="flight-point" cx="283" cy="135" r="5"/>
               <text x="27" y="323" fill="#8ca6b3" font-size="9" font-family="monospace" letter-spacing="1.4">ATMOSPHERE · TRAJECTORY · CLIMATE</text>
@@ -1494,6 +1538,8 @@ def main() -> None:
     )
     route = pd.read_csv(io.StringIO(result["route_csv"]))
     weather = pd.read_csv(io.StringIO(result["weather_csv"]))
+    if st.button("Expand interactive globe", key="expand_upload_globe"):
+        _show_expanded_globe(route, weather, result["weather_source"])
     st.components.v1.html(
         _globe_html(route, weather, result["weather_source"]),
         height=620,
