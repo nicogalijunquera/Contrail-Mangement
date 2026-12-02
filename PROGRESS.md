@@ -155,3 +155,10 @@ Current data-access notes, checked 2 December 2026:
 - Changed the globe's RHi waypoint scale from ocean-like blue/teal shades to a warm yellow-orange-coral-magenta-white ramp and matched the legend gradient to the modelled marker colours. Increased marker size and altitude slightly for visibility.
 - Visual-only change; no weather values, RHi thresholds, or analysis calculations changed.
 - Validation: focused Streamlit app tests and Python compilation passed; browser rendering was not checked here.
+
+## 2 December 2026 project-site red visual theme
+
+- Reworked the GitHub Pages palette from navy/blue and teal to a burgundy/red and warm blush system across the hero, globe, navigation accents, dark sections and diagrams.
+- Added six original inline SVG orbiting illustrations around the hero Earth: three aircraft and three satellites, each moving on elliptical paths at different rates. No external images or third-party logos were added.
+- The orbit animation is hidden when the visitor requests reduced motion. Research descriptions, calculations and result claims are unchanged.
+- Validation: HTML parser accepted the page; a structural check found exactly three plane and three satellite motion groups, confirmed reduced-motion handling and red theme tokens; `git diff --check` passed. No browser-level visual preview was available in this workspace.
