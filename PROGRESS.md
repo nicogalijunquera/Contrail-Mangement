@@ -102,3 +102,9 @@ Current data-access notes, checked 2 December 2026:
 - A weather layer is shown only when the corresponding model output fields exist; otherwise the interface reports the unavailable data explicitly.
 - Globe rendering uses the pinned globe.gl 2.46.2 browser bundle and its referenced textures from jsDelivr. The viewer therefore requires the user's browser to reach that CDN; no image or map asset was copied into the repository.
 - Added a test for route and sampled-weather fields in the globe component. Full suite passed (69 tests); Streamlit AppTest returned zero exceptions and the expected local missing-secrets notice; `py_compile` and `git diff --check` passed. No live CDS run or browser-level WebGL rendering was available in this validation environment.
+
+## 2 December 2026 application shell design increment
+
+- Expanded the Brunel-inspired visual system beyond the hero and charts: layered pale green/blue page background, dark navy sidebar, translucent white card surfaces, more defined section headings, consistent form controls, file uploader, buttons, alerts, expanders, metrics and tables.
+- Preserved the globe and scientific chart styling. These CSS adjustments affect presentation only; no model settings or results changed.
+- Validation: `python -m unittest discover -s tests` passed (69 tests); Streamlit AppTest returned zero exceptions and the expected local missing-secrets notice; `py_compile` and `git diff --check` passed. No calculation or model files changed.
