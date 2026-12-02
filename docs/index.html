@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071d33">
+  <meta name="description" content="An MEng aerospace research project exploring aircraft trajectory, atmospheric conditions, contrail modelling and climate trade-offs.">
+  <title>Flight Climate Lab — Contrail research</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --night: #071d33;
+      --navy: #0b2944;
+      --blue: #123b5c;
+      --paper: #f1f4f0;
+      --ink: #102b40;
+      --muted: #738392;
+      --mint: #a6f0cf;
+      --green: #39c99b;
+      --coral: #fb786f;
+      --line: rgba(255,255,255,.13);
+      --sans: "DM Sans", sans-serif;
+      --display: "Manrope", sans-serif;
+      --mono: "IBM Plex Mono", monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); }
+    a { color: inherit; text-decoration: none; }
+    .topbar { position: absolute; z-index: 5; inset: 0 0 auto; height: 88px; display:flex; align-items:center; justify-content:space-between; padding:0 6vw; border-bottom:1px solid rgba(255,255,255,.12); color:#f6fbff; }
+    .brand { display:flex; align-items:center; gap:12px; font:700 12px var(--mono); letter-spacing:.14em; text-transform:uppercase; }
+    .brand-mark { width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(166,240,207,.55);border-radius:50%;color:var(--mint);font:600 14px var(--mono); }
+    .nav { display:flex;align-items:center;gap:34px;font-size:13px;color:#bdd0dc; }
+    .nav a:hover { color:white; }
+    .nav .nav-cta { padding:11px 17px;border:1px solid rgba(166,240,207,.42);border-radius:5px;color:var(--mint);transition:.2s ease; }
+    .nav .nav-cta:hover { background:var(--mint);color:var(--night); }
+    .hero { position:relative; min-height:780px; height:min(920px,100vh); overflow:hidden; display:flex; align-items:center; background:radial-gradient(ellipse at 68% 46%,#123b5b 0%,#0a2945 33%,#071d33 70%); color:white; }
+    .hero:before { content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(175,215,225,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(175,215,225,.035) 1px,transparent 1px);background-size:66px 66px;mask-image:linear-gradient(90deg,black,transparent 85%); }
+    .hero:after { content:"";position:absolute;inset:auto 0 0;height:180px;background:linear-gradient(transparent,#071d33);pointer-events:none; }
+    .hero-copy { position:relative;z-index:2;width:min(610px,52%);margin-left:10vw;padding-top:55px; }
+    .eyebrow { display:flex;align-items:center;gap:12px;color:var(--mint);font:500 10px var(--mono);letter-spacing:.19em;text-transform:uppercase; }
+    .eyebrow:before { content:"";width:28px;height:1px;background:var(--mint); }
+    h1 { margin:29px 0 22px;font:600 clamp(48px,6vw,84px)/.99 var(--display);letter-spacing:-.065em; }
+    h1 span { color:var(--mint); }
+    .hero-copy p { max-width:500px;color:#bacbd5;font-size:17px;line-height:1.75; }
+    .hero-actions { display:flex;align-items:center;gap:25px;margin-top:34px; }
+    .button { display:inline-flex;align-items:center;gap:16px;padding:15px 19px;border-radius:4px;background:var(--mint);color:#08243a;font-size:13px;font-weight:700;box-shadow:0 10px 35px rgba(73,206,156,.12);transition:transform .2s ease,box-shadow .2s ease; }
+    .button:hover { transform:translateY(-2px);box-shadow:0 14px 38px rgba(73,206,156,.25); }
+    .button span { font-size:17px; }
+    .text-link { color:#d5e3e8;font-size:13px; }
+    .text-link:hover { color:var(--mint); }
+    .hero-note { margin-top:32px!important;color:#738b9c!important;font:10px/1.6 var(--mono)!important;letter-spacing:.06em; }
+    .orbit-wrap { position:absolute;right:-2vw;top:50%;width:min(65vw,840px);aspect-ratio:1;transform:translateY(-49%); }
+    .orbit { position:absolute;inset:6%;border:1px solid rgba(165,211,218,.12);border-radius:50%;transform:rotate(-24deg) scaleY(.39); }
+    .orbit.o2 { inset:0;border-color:rgba(165,211,218,.07);transform:rotate(24deg) scaleY(.58); }
+    .globe-art { position:absolute;inset:16%;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 32% 29%,#2a7180 0%,#164664 30%,#0b2948 65%,#06182a 100%);box-shadow:inset -48px -8px 85px rgba(0,0,0,.6),0 0 95px rgba(67,179,165,.12); }
+    .globe-art:before { content:"";position:absolute;inset:-8%;border-radius:50%;background:repeating-linear-gradient(0deg,transparent 0 34px,rgba(164,222,213,.16) 35px,transparent 36px),repeating-linear-gradient(90deg,transparent 0 44px,rgba(164,222,213,.10) 45px,transparent 46px);mask-image:radial-gradient(ellipse,transparent 0 63%,black 64%); }
+    .globe-art:after { content:"";position:absolute;inset:-2%;border-radius:50%;border:1px solid rgba(138,224,207,.32);box-shadow:inset 0 0 40px rgba(127,224,202,.12); }
+    .land { position:absolute;z-index:1;opacity:.33;filter:drop-shadow(0 0 10px rgba(75,193,162,.25)); }
+    .land path { fill:#87c9a8; }
+    .land.north-america { width:43%;left:9%;top:18%;transform:rotate(-8deg); }
+    .land.europe { width:25%;left:48%;top:24%;transform:rotate(4deg); }
+    .land.south-america { width:19%;left:34%;top:52%;transform:rotate(11deg); }
+    .flight-arc { position:absolute;z-index:2;inset:13%;width:74%;height:74%;overflow:visible; }
+    .flight-arc path { fill:none;stroke:var(--coral);stroke-width:1.5;stroke-dasharray:3 7;filter:drop-shadow(0 0 6px rgba(251,120,111,.72)); }
+    .flight-arc circle { fill:var(--mint);stroke:#08243a;stroke-width:2; }
+    .globe-halo { position:absolute;inset:11%;border:1px solid rgba(126,215,196,.12);border-radius:50%;box-shadow:0 0 100px rgba(66,187,158,.07); }
+    .coord { position:absolute;color:#7e9bac;font:9px var(--mono);letter-spacing:.08em; }
+    .coord.c1 { left:16%;top:30%; }.coord.c2 { right:7%;top:42%; }.coord.c3 { left:43%;bottom:7%; }
+    .arc-label { position:absolute;z-index:3;right:7%;top:30%;padding:9px 11px;background:rgba(5,22,38,.75);border:1px solid rgba(255,255,255,.12);color:#b9ced5;font:9px var(--mono);letter-spacing:.04em;backdrop-filter:blur(8px); }
+    .arc-label b { color:var(--coral);font-weight:500; }
+    .art-caption { position:absolute;right:15%;bottom:15%;color:#7893a1;font:9px var(--mono);letter-spacing:.09em;text-transform:uppercase; }
+    .hero-index { position:absolute;z-index:2;right:6vw;bottom:52px;color:#617d8c;font:10px var(--mono);letter-spacing:.1em; }
+    .hero-index span { color:var(--mint); }
+    .signal-strip { display:grid;grid-template-columns:repeat(4,1fr);padding:0 10vw;background:#0b2944;color:white;border-top:1px solid rgba(255,255,255,.1); }
+    .signal { padding:28px 22px;border-right:1px solid rgba(255,255,255,.1); }
+    .signal:first-child { padding-left:0; }.signal:last-child { border:0; }
+    .signal b { display:block;color:var(--mint);font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase; }
+    .signal span { display:block;margin-top:7px;color:#a8bdc8;font-size:12px; }
+    section.content { padding:120px 10vw; }
+    .section-kicker { color:#18866d;font:600 10px var(--mono);letter-spacing:.17em;text-transform:uppercase; }
+    h2 { margin:18px 0 18px;font:600 clamp(34px,4vw,55px)/1.08 var(--display);letter-spacing:-.055em;color:#0d2c42; }
+    .section-lead { max-width:690px;color:#637685;font-size:16px;line-height:1.8; }
+    .intro-grid { display:grid;grid-template-columns:1.05fr .95fr;gap:10vw;align-items:center; }
+    .method-card { position:relative;padding:32px;border:1px solid #d6e1df;background:linear-gradient(145deg,#fff,#f8faf7);box-shadow:0 20px 55px rgba(16,43,64,.07); }
+    .method-top { display:flex;justify-content:space-between;align-items:center;padding-bottom:22px;border-bottom:1px solid #e6ece8;color:#637685;font:10px var(--mono);letter-spacing:.1em;text-transform:uppercase; }
+    .live-dot { width:7px;height:7px;border-radius:50%;background:#38bc8d;display:inline-block;margin-right:7px;box-shadow:0 0 0 4px rgba(56,188,141,.12); }
+    .flow { display:grid;grid-template-columns:1fr 25px 1fr 25px 1fr;align-items:center;gap:5px;padding:28px 0 12px; }
+    .flow-node { min-height:106px;padding:16px 13px;background:#f0f5f2;border:1px solid #e0e9e4; }
+    .flow-node .num { display:block;color:#248d72;font:10px var(--mono); }
+    .flow-node b { display:block;margin-top:14px;color:#183b50;font:600 13px var(--display); }
+    .flow-node small { display:block;margin-top:5px;color:#80909a;font-size:10px;line-height:1.5; }
+    .flow-arrow { color:#9aa9ad;text-align:center;font-size:18px; }
+    .method-foot { padding-top:17px;border-top:1px solid #e6ece8;color:#758591;font-size:10px;line-height:1.7; }
+    .modes { background:#e7eeea; }
+    .modes-head { display:flex;justify-content:space-between;align-items:end;gap:40px;margin-bottom:46px; }
+    .modes-head .section-lead { max-width:430px; }
+    .mode-grid { display:grid;grid-template-columns:1fr 1fr;gap:20px; }
+    .mode-card { position:relative;overflow:hidden;min-height:390px;padding:36px;background:#fff;border:1px solid #dce5e0;transition:transform .25s ease,box-shadow .25s ease; }
+    .mode-card:hover { transform:translateY(-5px);box-shadow:0 22px 48px rgba(16,43,64,.1); }
+    .mode-card.dark { background:#0b2944;color:#fff;border-color:#0b2944; }
+    .mode-label { color:#17886d;font:10px var(--mono);letter-spacing:.14em;text-transform:uppercase; }
+    .dark .mode-label { color:var(--mint); }
+    .mode-card h3 { max-width:340px;margin:23px 0 13px;font:600 30px/1.12 var(--display);letter-spacing:-.04em; }
+    .mode-card p { max-width:410px;color:#758591;font-size:13px;line-height:1.8; }
+    .dark p { color:#b6c9d2; }
+    .mode-art { position:absolute;right:25px;bottom:22px;width:210px;height:120px;opacity:.8; }
+    .mode-card a { position:absolute;left:36px;bottom:35px;color:#128368;font-size:12px;font-weight:700; }
+    .dark a { color:var(--mint); }
+    .mode-card a span { padding-left:8px; }
+    .scope { background:#fff; }
+    .scope-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#dce5e0;border:1px solid #dce5e0;margin-top:55px; }
+    .scope-cell { min-height:185px;padding:26px;background:#f7f9f6; }
+    .scope-cell .icon { color:#18866d;font:18px var(--mono); }
+    .scope-cell h3 { margin:22px 0 8px;color:#17384d;font:600 17px var(--display); }
+    .scope-cell p { margin:0;color:#74838d;font-size:12px;line-height:1.7; }
+    .caveat { display:flex;gap:17px;margin-top:28px;padding:20px 23px;border-left:3px solid var(--coral);background:#f8f3f0;color:#655b58;font-size:12px;line-height:1.7; }
+    .caveat b { flex:none;color:#a34d4d;font:500 10px var(--mono);letter-spacing:.1em;text-transform:uppercase; }
+    .sources { background:#0b2944;color:#edf5f2; }
+    .sources h2 { color:#fff; }.sources .section-lead { color:#a9bec7; }
+    .source-grid { display:grid;grid-template-columns:1fr 1fr;gap:0 50px;margin-top:45px;border-top:1px solid var(--line); }
+    .source { display:flex;gap:18px;padding:20px 0;border-bottom:1px solid var(--line); }
+    .source .n { color:var(--mint);font:10px var(--mono);padding-top:3px; }
+    .source a { color:#e6f0ef;font-size:13px;font-weight:600;line-height:1.5; }
+    .source a:hover { color:var(--mint); }.source small { display:block;margin-top:6px;color:#8fa7b2;font-size:10px;line-height:1.6; }
+    .credits { display:grid;grid-template-columns:1fr 1fr;gap:55px;margin-top:65px;padding-top:26px;border-top:1px solid var(--line); }
+    .credits b { color:var(--mint);font:500 10px var(--mono);letter-spacing:.12em;text-transform:uppercase; }
+    .credits p { color:#a9bec7;font-size:12px;line-height:1.8; }
+    footer { display:flex;justify-content:space-between;align-items:center;padding:23px 10vw;background:#061827;color:#8399a4;font:9px var(--mono);letter-spacing:.08em;text-transform:uppercase; }
+    footer a { color:var(--mint); }
+    @media(max-width:900px) { .hero-copy{margin-left:7vw;width:57%}.orbit-wrap{right:-22vw;width:78vw;opacity:.75}.signal-strip{padding:0 5vw}section.content{padding:90px 7vw}.intro-grid{gap:5vw}.flow{grid-template-columns:1fr 15px 1fr 15px 1fr}.flow-node{padding:12px 9px}.flow-node b{font-size:12px}.mode-card{padding:28px}.mode-card a{left:28px} }
+    @media(max-width:650px) { .topbar{height:70px;padding:0 22px}.brand{font-size:10px}.nav{gap:14px}.nav a:not(.nav-cta){display:none}.nav .nav-cta{padding:9px 11px;font-size:11px}.hero{height:auto;min-height:860px;align-items:flex-start}.hero-copy{width:auto;margin:0;padding:145px 25px 0}.hero-copy p{font-size:14px}.hero-actions{gap:16px}.orbit-wrap{top:auto;right:-20vw;bottom:-70px;width:115vw;transform:none;opacity:.75}.hero-index{right:24px;bottom:22px}.signal-strip{grid-template-columns:1fr 1fr;padding:0 22px}.signal{padding:20px 12px;border-bottom:1px solid rgba(255,255,255,.1)}.signal:first-child{padding-left:12px}.signal:nth-child(2){border-right:0}.signal:nth-child(3){padding-left:12px}.intro-grid,.mode-grid,.source-grid,.credits{grid-template-columns:1fr}.intro-grid{gap:38px}.modes-head{display:block}.modes-head .section-lead{margin-top:20px}.flow{grid-template-columns:1fr;gap:8px}.flow-arrow{transform:rotate(90deg)}.flow-node{min-height:auto}.flow-node b{margin-top:8px}.flow-node small{margin-top:3px}.method-card{padding:20px}.mode-card{min-height:340px}.scope-grid{grid-template-columns:1fr}.scope-cell{min-height:145px}.credits{gap:12px;margin-top:45px}section.content{padding:75px 24px}footer{padding:20px 24px;display:block;line-height:2} }
+    @media(prefers-reduced-motion:reduce) { *,*:before,*:after{scroll-behavior:auto!important;transition:none!important} }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#top"><span class="brand-mark">FC</span><span>Flight Climate Lab</span></a>
+    <nav class="nav" aria-label="Main navigation"><a href="#approach">Approach</a><a href="#scope">Research scope</a><a href="#sources">Sources</a><a class="nav-cta" href="https://github.com/nicogalijunquera/Contrail-Mangement">View project <span>↗</span></a></nav>
+  </header>
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow">Aerospace research · Brunel University London</div>
+        <h1>When the sky<br>leaves a <span>trace.</span></h1>
+        <p>Exploring how aircraft trajectories interact with ice-supersaturated air, and how contrail avoidance can be assessed alongside fuel and carbon trade-offs.</p>
+        <div class="hero-actions"><a class="button" href="#approach">Explore the research <span>↓</span></a><a class="text-link" href="https://github.com/nicogalijunquera/Contrail-Mangement">Open source repository ↗</a></div>
+        <p class="hero-note">MENG RESEARCH PROTOTYPE &nbsp; / &nbsp; ATMOSPHERE · TRAJECTORY · CLIMATE</p>
+      </div>
+      <div class="orbit-wrap" aria-label="Illustrative globe and flight-path schematic">
+        <div class="orbit"></div><div class="orbit o2"></div><div class="globe-halo"></div>
+        <div class="globe-art">
+          <svg class="land north-america" viewBox="0 0 220 160" aria-hidden="true"><path d="M12 42 37 28 47 13 70 17 81 5 104 15 127 9 145 25 170 31 179 49 201 58 192 78 174 84 165 104 147 107 139 125 119 119 108 136 91 128 79 112 60 109 53 94 35 92 24 75 8 68Z"/></svg>
+          <svg class="land europe" viewBox="0 0 130 110" aria-hidden="true"><path d="m9 28 22-12 16 7 14-13 17 8 7 15 17 4 15 15-8 14-20 4-7 18-17 4-10-14-19 2-9-14-20-5 8-13Z"/></svg>
+          <svg class="land south-america" viewBox="0 0 95 180" aria-hidden="true"><path d="m15 4 35 7 26 21-8 19 12 16-10 23 2 20-16 16-5 26-18 22-9-23-13-20 4-22-12-18 8-25-8-23Z"/></svg>
+          <svg class="flight-arc" viewBox="0 0 500 500" aria-hidden="true"><path d="M88 175 Q240 34 360 132"/><circle cx="88" cy="175" r="5"/><circle cx="360" cy="132" r="5"/></svg>
+        </div>
+        <div class="coord c1">51.5° N &nbsp; 0.5° W</div><div class="coord c2">UPPER TROPOSPHERE</div><div class="coord c3">MODELLED ATMOSPHERE</div>
+        <div class="arc-label"><b>●</b> Illustrative great-circle path</div><div class="art-caption">Concept schematic · not observed weather</div>
+      </div>
+      <div class="hero-index"><span>01</span> &nbsp; RESEARCH OVERVIEW</div>
+    </section>
+    <div class="signal-strip" aria-label="Research dimensions"><div class="signal"><b>01 / Atmosphere</b><span>Forecast and reanalysis inputs</span></div><div class="signal"><b>02 / Contrails</b><span>CoCiP model output</span></div><div class="signal"><b>03 / Performance</b><span>OpenAP fuel estimates</span></div><div class="signal"><b>04 / Climate</b><span>Metric-aware comparison</span></div></div>
+    <section class="content" id="approach">
+      <div class="intro-grid">
+        <div><div class="section-kicker">01 — Research approach</div><h2>One trajectory.<br>Several interacting systems.</h2><p class="section-lead">The project examines the chain from flight state and atmospheric conditions to contrail modelling, aircraft performance and a transparent climate comparison. Each result depends on its inputs and assumptions.</p></div>
+        <div class="method-card">
+          <div class="method-top"><span>Analysis framework</span><span><i class="live-dot"></i>Modular research workflow</span></div>
+          <div class="flow"><div class="flow-node"><span class="num">INPUT 01</span><b>Flight path</b><small>Uploaded track or generated scenario</small></div><div class="flow-arrow">→</div><div class="flow-node"><span class="num">INPUT 02</span><b>Atmosphere</b><small>ERA5 reanalysis or NOAA GFS forecast</small></div><div class="flow-arrow">→</div><div class="flow-node"><span class="num">MODEL</span><b>CoCiP + OpenAP</b><small>Contrail and performance estimates</small></div></div>
+          <div class="method-foot">Results are only comparable where data coverage and model compatibility are established. A missing input is reported; weather is not silently substituted.</div>
+        </div>
+      </div>
+    </section>
+    <section class="content modes" id="scope">
+      <div class="modes-head"><div><div class="section-kicker">02 — Two ways to investigate</div><h2>Start with the data<br>you actually have.</h2></div><p class="section-lead">Both paths are research workflows. A generated route is a scenario, while an uploaded track must have matching weather and required flight fields.</p></div>
+      <div class="mode-grid">
+        <article class="mode-card"><div class="mode-label">Mode A · Uploaded flight</div><h3>Analyse a recorded trajectory</h3><p>Provide an authorized flight CSV and matching ERA5 fields. The workflow validates coverage, evaluates baseline and altitude-offset cases, and reports which performance and climate analyses are available.</p><a href="https://github.com/nicogalijunquera/Contrail-Mangement">Inspect the analysis workflow <span>↗</span></a><svg class="mode-art" viewBox="0 0 220 120" fill="none" aria-hidden="true"><path d="M8 92h204M8 62h204M8 32h204" stroke="#dce7e2"/><path d="M15 83c32-3 37-47 67-47s32 41 62 29 42-33 61-48" stroke="#28aa83" stroke-width="2"/><circle cx="82" cy="36" r="4" fill="#fb786f"/><circle cx="144" cy="65" r="4" fill="#28aa83"/></svg></article>
+        <article class="mode-card dark"><div class="mode-label">Mode B · No upload</div><h3>Explore a route scenario</h3><p>Select a supported airport pair, departure time and aircraft assumptions. The prototype creates a great-circle track and compares fixed cruise-altitude cases against forecast weather.</p><a href="https://share.streamlit.io/">Open Streamlit Community Cloud <span>↗</span></a><svg class="mode-art" viewBox="0 0 220 120" fill="none" aria-hidden="true"><circle cx="112" cy="62" r="50" stroke="#70c9ad" stroke-opacity=".28"/><ellipse cx="112" cy="62" rx="50" ry="19" stroke="#70c9ad" stroke-opacity=".35"/><ellipse cx="112" cy="62" rx="21" ry="50" stroke="#70c9ad" stroke-opacity=".35"/><path d="M70 77Q112 12 151 48" stroke="#fb786f" stroke-width="2" stroke-dasharray="4 5"/><circle cx="70" cy="77" r="3" fill="#a6f0cf"/><circle cx="151" cy="48" r="3" fill="#a6f0cf"/></svg></article>
+      </div>
+    </section>
+    <section class="content scope">
+      <div class="section-kicker">03 — What this prototype can say</div><h2>Useful comparisons.<br>Honest boundaries.</h2><p class="section-lead">The aim is to make assumptions and uncertainty visible, not to present a research prototype as an operational flight-planning system.</p>
+      <div class="scope-grid"><article class="scope-cell"><div class="icon">↗</div><h3>Atmospheric context</h3><p>Interrogate temperature, humidity over ice, winds and modelled ice-supersaturated conditions along a trajectory.</p></article><article class="scope-cell"><div class="icon">⌁</div><h3>Contrail response</h3><p>Compare CoCiP model outputs across baseline and fixed altitude-offset cases when forecast or reanalysis coverage is available.</p></article><article class="scope-cell"><div class="icon">⇅</div><h3>Fuel and climate trade-off</h3><p>Where inputs permit, compare OpenAP fuel-derived CO2 with a declared contrail climate metric and time horizon.</p></article></div>
+      <div class="caveat"><b>Research boundary</b><span>Generated routes are not observed or habitual airline routes. Altitude offsets are not lateral reroutes and omit climb/descent fuel, wind-adjusted time and operational clearance. Model outputs do not establish a real-world climate benefit.</span></div>
+    </section>
+    <section class="content sources" id="sources">
+      <div class="section-kicker">04 — Research provenance</div><h2>Sources behind the method.</h2><p class="section-lead">Core literature, model documentation and weather provenance used by the project.</p>
+      <div class="source-grid">
+        <div class="source"><span class="n">01</span><div><a href="https://doi.org/10.5194/acp-22-10919-2022">Teoh et al. (2022) · Contrail avoidance in flight planning</a><small>Atmospheric Chemistry and Physics · CoCiP application and flight case context</small></div></div>
+        <div class="source"><span class="n">02</span><div><a href="https://doi.org/10.5194/acp-24-6071-2024">Teoh et al. (2024) · Global aviation contrail climate effects</a><small>Atmospheric Chemistry and Physics · Climate metric context</small></div></div>
+        <div class="source"><span class="n">03</span><div><a href="https://doi.org/10.5194/acp-24-9401-2024">Borella et al. (2024) · Choice of CO2-equivalence metrics</a><small>Atmospheric Chemistry and Physics · Metric and horizon sensitivity</small></div></div>
+        <div class="source"><span class="n">04</span><div><a href="https://py.contrails.org/">pycontrails documentation</a><small>Open-source atmospheric modelling tools and CoCiP implementation</small></div></div>
+        <div class="source"><span class="n">05</span><div><a href="https://www.ecmwf.int/en/forecasts/dataset/ecmwf-reanalysis-v5">ECMWF ERA5 documentation</a><small>Reanalysis dataset background and provenance</small></div></div>
+        <div class="source"><span class="n">06</span><div><a href="https://docs.streamlit.io/deploy/streamlit-community-cloud">Streamlit Community Cloud</a><small>Hosting for the current interactive Python application</small></div></div>
+      </div>
+      <div class="credits"><div><b>Project author</b><p>Nicolas Gali<br>MEng Aerospace Engineering · Brunel University London</p></div><div><b>AI use acknowledgement</b><p>Generative AI tools supported software development, debugging and interface design. The project author is responsible for reviewing and validating the code, analysis and research claims.</p></div></div>
+    </section>
+  </main>
+  <footer><span>Flight Climate Lab · MEng research prototype</span><a href="https://github.com/nicogalijunquera/Contrail-Mangement">Source repository ↗</a></footer>
+</body>
+</html>

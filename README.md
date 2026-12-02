@@ -88,6 +88,16 @@ explicit generic A359 fuel estimate and a published ERF/RF sensitivity range.
 This is a simplified research estimate, not a full climate-response
 calculation. See `PROGRESS.md` for current implementation status and validation.
 
+## Project website
+
+The standalone, responsive research website is in `docs/index.html`. It is a
+static project overview and visual companion; Python calculations remain in
+the Streamlit application and are not run by GitHub Pages. To publish it, open
+the repository's Settings → Pages, choose **Deploy from a branch**, select
+`main` and `/docs`, then save. GitHub Pages will publish the site at
+`https://nicogalijunquera.github.io/Contrail-Mangement/`. The no-upload and
+upload analyses continue to run in Streamlit Community Cloud.
+
 ## 5. Generate candidate altitude trajectories
 
 After running `process_flight.py`, create a baseline and four candidate
