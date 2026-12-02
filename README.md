@@ -63,19 +63,22 @@ Copernicus Climate Data Store (CDS). A separate script creates simple
 altitude-offset trajectory candidates. Those candidates do not calculate
 aircraft performance, fuel use, contrail formation, or climate impact.
 
-The Streamlit interface is an upload-based research dashboard. It displays an
-interactive 3D globe of the uploaded cruise segment and, where the model output
-provides the fields, charts ERA5 temperature, relative humidity over ice, and
-wind interpolated at baseline waypoints. It labels the weather source as ERA5
-reanalysis; it does not show live weather forecasts or retrieve arbitrary
-live flights. For an optional fuel/climate comparison, select an OpenAP engine
-explicitly in the interface; the application does not infer an engine. It then
-compares OpenAP scenario fuel estimates and direct combustion CO2 with CoCiP
-energy forcing using a selected GWP20 or GWP100 horizon and a published ERF/RF
-sensitivity interval. This is a simplified research estimate, not a full
-climate-response calculation. Fixed-altitude offsets omit climb/descent fuel,
-and the source data represent only a cruise segment. See `PROGRESS.md` for the
-current implementation status and outstanding forecast/trajectory work.
+The Streamlit interface offers an upload mode and a no-upload route explorer.
+Upload mode displays an interactive globe and uses historical ERA5 reanalysis
+matched to the uploaded flight. Route explorer lets users choose from eight
+airport examples, a departure time within the next seven days, and editable
+A350 cruise assumptions; it builds a great-circle scenario and requests NOAA
+GFS forecast fields through pycontrails. This generated route is not a real or
+habitual airline flight path. It compares fixed-altitude alternatives only;
+airway routing, climb/descent, wind-adjusted travel time, seasonal forecasts,
+and operational constraints are not modelled. GFS integration is experimental
+and may report unavailable forecast coverage rather than substitute weather.
+
+Both modes can compare CoCiP energy forcing with direct fuel-combustion CO2
+using OpenAP and a selected GWP20 or GWP100 horizon. Route explorer uses an
+explicit generic A359 fuel estimate and a published ERF/RF sensitivity range.
+This is a simplified research estimate, not a full climate-response
+calculation. See `PROGRESS.md` for current implementation status and validation.
 
 ## 5. Generate candidate altitude trajectories
 

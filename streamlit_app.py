@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, time, timedelta, timezone
 
 import numpy as np
 import pandas as pd
@@ -20,6 +21,7 @@ from aircraft_performance import estimate_scenario_fuel
 from climate_assessment import assess_climate_scenarios
 from era5_download import cds_area_for_flight
 from process_flight import process_flight_csv
+from route_explorer import AIRPORTS, build_route_scenarios, run_forecast_scenarios
 from trajectory_scenarios import create_altitude_scenarios
 
 BASE = Path(__file__).resolve().parent
@@ -411,6 +413,270 @@ def _run_analysis(
         }
 
 
+def _render_route_explorer() -> None:
+    if st.button("Clear route scenario results", key="clear_route_scenario"):
+        st.session_state.pop("route_explorer_result", None)
+    st.subheader("Explore a route · no flight file needed")
+    st.write(
+        "Choose an airport pair and departure time to build an illustrative "
+        "A350 cruise scenario. We compare a generated great-circle baseline "
+        "with fixed cruise altitude alternatives using forecast weather."
+    )
+    st.warning(
+        "This does not retrieve a real flight or habitual airline route. The "
+        "track is generated from airport coordinates; aircraft mass, speed, "
+        "cruise level and engine efficiency are assumptions you can change. "
+        "GFS is a forecast product, but this prototype is not operational flight planning."
+    )
+    st.caption(
+        "Airport examples: LHR–JFK, LHR–SIN, LHR–DXB, LAX–HND, GRU–SYD and other combinations from the list. "
+        "The forecast mode is limited to the next seven days; it does not provide seasonal weather outlooks."
+    )
+    left, right = st.columns(2)
+    airport_options = list(AIRPORTS)
+    with left:
+        origin = st.selectbox(
+            "Departure airport",
+            airport_options,
+            format_func=lambda code: f"{code} · {AIRPORTS[code][0]}",
+        )
+        cruise_altitude_ft = st.select_slider(
+            "Baseline cruise altitude",
+            options=[32000, 33000, 34000, 35000, 36000, 37000, 38000, 39000, 40000],
+            value=36000,
+            format_func=lambda value: f"FL{value // 100:03d}",
+        )
+        true_airspeed_m_s = st.slider(
+            "Assumed cruise true airspeed (m/s)",
+            min_value=180,
+            max_value=270,
+            value=230,
+            step=5,
+        )
+    with right:
+        destination_options = [code for code in airport_options if code != origin]
+        destination = st.selectbox(
+            "Destination airport",
+            destination_options,
+            index=destination_options.index("JFK") if "JFK" in destination_options else 0,
+            format_func=lambda code: f"{code} · {AIRPORTS[code][0]}",
+        )
+    utc_now = datetime.now(timezone.utc)
+    default_departure = (utc_now + timedelta(hours=8)).replace(
+        minute=0, second=0, microsecond=0
+    )
+    departure_date = st.date_input(
+        "Departure date (UTC)",
+        value=default_departure.date(),
+        min_value=utc_now.date(),
+        max_value=utc_now.date() + timedelta(days=7),
+    )
+    departure_time = st.time_input(
+        "Departure time (UTC)", value=default_departure.time()
+    )
+    with st.expander("Aircraft and fuel assumptions"):
+        mass_kg = st.slider(
+            "Initial aircraft mass (kg)", 180000, 300000, 245000, step=5000
+        )
+        efficiency = st.slider(
+            "Overall engine efficiency assumption", 0.25, 0.45, 0.35, step=0.01,
+            help="Illustrative assumption; it is not aircraft telemetry.",
+        )
+        fuel_price = st.number_input(
+            "Optional fuel price (£/kg)", min_value=0.0, value=0.0, step=0.1,
+            help="Set a price to view an indicative fuel-cost difference. Zero hides cost estimates.",
+        )
+    horizon_years = st.selectbox(
+        "Climate comparison horizon", [100, 20],
+        format_func=lambda value: f"GWP{value} · {value}-year horizon",
+        key="route_climate_horizon",
+    )
+
+    if st.button("Build and analyse this route", type="primary", key="run_route_explorer"):
+        st.session_state.pop("route_explorer_result", None)
+        try:
+            departure_utc = datetime.combine(
+                departure_date,
+                departure_time,
+                tzinfo=timezone.utc,
+            )
+            forecast_lead = departure_utc - datetime.now(timezone.utc)
+            if forecast_lead < timedelta(hours=2):
+                raise ValueError(
+                    "Choose a departure at least two hours from now so a "
+                    "published forecast cycle is available."
+                )
+            if forecast_lead > timedelta(days=7):
+                raise ValueError(
+                    "This route explorer is limited to the next seven days; "
+                    "it does not provide seasonal weather predictions."
+                )
+            scenario_flights, route_metrics = build_route_scenarios(
+                origin,
+                destination,
+                departure_utc,
+                cruise_altitude_ft=cruise_altitude_ft,
+                true_airspeed_m_s=float(true_airspeed_m_s),
+                initial_mass_kg=float(mass_kg),
+                engine_efficiency=float(efficiency),
+            )
+            with st.spinner(
+                "Estimating OpenAP fuel and retrieving NOAA GFS forecast fields "
+                "for the five CoCiP scenarios. This may take several minutes..."
+            ):
+                result = run_forecast_scenarios(
+                    scenario_flights,
+                    horizon_years=horizon_years,
+                )
+            baseline_route = scenario_flights.loc[
+                scenario_flights["scenario"] == "baseline"
+            ]
+            result.update({
+                "route_csv": baseline_route.to_csv(index=False),
+                "route_metrics": route_metrics,
+                "aircraft_type": "A359",
+                "engine_type": "Trent XWB-84",
+                "duration_hours": route_metrics["estimated_cruise_time_hours"],
+                "waypoint_count": route_metrics["waypoint_count"],
+                "start_utc": departure_utc.isoformat(),
+                "end_utc": (
+                    departure_utc
+                    + timedelta(hours=route_metrics["estimated_cruise_time_hours"])
+                ).isoformat(),
+                "climate_horizon_years": horizon_years,
+                "performance_note": (
+                    "OpenAP model estimate using the selected A359/Trent XWB-84 "
+                    "profile; no aircraft-specific fuel curve is available."
+                ),
+                "weather_source": result["weather_source"],
+                "forecast_cycle_utc": result["forecast_cycle_utc"],
+                "coCiP_engine_mapping": result["coCiP_engine_mapping"],
+                "weather_csv": result["weather_csv"],
+                "fuel_price_gbp_per_kg": fuel_price,
+            })
+            st.session_state["route_explorer_result"] = result
+        except Exception as exc:
+            st.error(
+                "This route could not be analysed with the available forecast "
+                f"and model inputs: {exc}"
+            )
+
+    result = st.session_state.get("route_explorer_result")
+    if result is None:
+        return
+    st.divider()
+    st.subheader("Scenario results")
+    metric_columns = st.columns(4)
+    metric_columns[0].metric("Great-circle distance", f"{result['route_metrics']['great_circle_distance_km']:,.0f} km")
+    metric_columns[1].metric("Estimated cruise time", f"{result['duration_hours']:.1f} h", help="Distance divided by selected true airspeed; wind and route procedures are not included.")
+    metric_columns[2].metric("Weather", "GFS forecast", help=f"NOAA GFS at 1° grid resolution; forecast cycle {result['forecast_cycle_utc']}.")
+    metric_columns[3].metric("Cases evaluated", "5", help="Baseline plus four fixed cruise altitude offsets.")
+
+    st.caption(
+        "The generated track is a great-circle geometry and the alternatives "
+        "change cruise altitude only. They do not model airway routing, winds "
+        "in elapsed time, climb/descent, payload, ATC restrictions or an actual "
+        "filed route."
+    )
+    route = pd.read_csv(io.StringIO(result["route_csv"]))
+    weather = pd.read_csv(io.StringIO(result["weather_csv"]))
+    st.components.v1.html(_globe_html(route, weather), height=600, scrolling=False)
+    if not weather.empty:
+        choices = []
+        weather_plot = pd.DataFrame({
+            "time": pd.to_datetime(weather["time"], utc=True, errors="coerce")
+        })
+        if "air_temperature" in weather:
+            weather_plot["Temperature (°C)"] = pd.to_numeric(weather["air_temperature"], errors="coerce") - 273.15
+            choices.append("Temperature (°C)")
+        if "rhi" in weather:
+            weather_plot["Relative humidity over ice (%)"] = pd.to_numeric(weather["rhi"], errors="coerce") * 100
+            choices.append("Relative humidity over ice (%)")
+        if {"u_wind", "v_wind"}.issubset(weather.columns):
+            weather_plot["Wind speed (m/s)"] = np.hypot(
+                pd.to_numeric(weather["u_wind"], errors="coerce"),
+                pd.to_numeric(weather["v_wind"], errors="coerce"),
+            )
+            choices.append("Wind speed (m/s)")
+        if choices:
+            selected_weather = st.selectbox("Forecast weather layer", choices, key="route_weather_layer")
+            st.line_chart(weather_plot.set_index("time")[[selected_weather]], color=["#16836f"], height=240)
+
+    cocip_summary = pd.read_csv(io.StringIO(result["scenario_summary_csv"]))
+    climate = pd.read_csv(io.StringIO(result["climate_summary_csv"]))
+    climate = climate.merge(
+        cocip_summary[["scenario", "altitude_offset_ft", "total_ef_j"]],
+        on="scenario",
+        how="left",
+    )
+    candidate = climate.loc[climate["net_co2e_change_kg_central"].idxmin()]
+    if candidate["scenario"] == "baseline":
+        st.success("The baseline is the lowest estimated climate-impact case among the tested altitude options.")
+    elif candidate["net_co2e_change_kg_high"] < 0:
+        st.success(f"{candidate['scenario']} has a negative net CO₂e estimate across the displayed ERF/RF sensitivity interval.")
+    elif candidate["net_co2e_change_kg_low"] > 0:
+        st.info("The baseline is preferable under the selected metric; tested altitude changes add more CO₂e than their estimated contrail benefit.")
+    else:
+        st.warning("The lowest central estimate is sensitive to the ERF/RF range; the comparison does not establish a robust preferred option.")
+    st.caption(
+        f"Net comparison uses GWP{result['climate_horizon_years']}, OpenAP fuel-derived direct CO₂, "
+        "and the simplified CoCiP energy-forcing conversion. The sensitivity interval "
+        "only varies ERF/RF; it is not total model uncertainty."
+    )
+    climate_columns = [
+        "scenario", "altitude_offset_ft", "total_ef_j", "additional_fuel_kg",
+        "additional_combustion_co2_kg", "avoided_contrail_co2e_kg_central",
+        "net_co2e_change_kg_central", "net_co2e_change_kg_low", "net_co2e_change_kg_high",
+    ]
+    display = climate[climate_columns].rename(columns={
+        "scenario": "Scenario", "altitude_offset_ft": "Altitude offset (ft)",
+        "total_ef_j": "CoCiP energy forcing (J)", "additional_fuel_kg": "Fuel change (kg)",
+        "additional_combustion_co2_kg": "Direct CO₂ change (kg)",
+        "avoided_contrail_co2e_kg_central": "Avoided contrail CO₂e (kg)",
+        "net_co2e_change_kg_central": "Net CO₂e change (kg)",
+        "net_co2e_change_kg_low": "Net range low (kg)",
+        "net_co2e_change_kg_high": "Net range high (kg)",
+    })
+    if result["fuel_price_gbp_per_kg"] > 0:
+        display["Fuel-cost change (£)"] = (
+            climate["additional_fuel_kg"] * result["fuel_price_gbp_per_kg"]
+        )
+    st.markdown("**Contrail model output**")
+    st.bar_chart(display.set_index("Scenario")[["CoCiP energy forcing (J)"]], horizontal=True)
+    st.markdown("**Fuel and selected climate-metric comparison**")
+    st.bar_chart(display.set_index("Scenario")[["Net CO₂e change (kg)"]], horizontal=True)
+    st.dataframe(display, hide_index=True, use_container_width=True)
+    if result["fuel_price_gbp_per_kg"] > 0:
+        st.caption(
+            f"Fuel-cost changes use your entered £{result['fuel_price_gbp_per_kg']:.2f}/kg assumption. "
+            "They exclude time, handling, and other operating costs."
+        )
+    with st.expander("What this estimate assumes"):
+        st.markdown(
+            """
+            - The baseline is a generated great-circle track between airport reference points; it is not a habitual airline route.
+            - Aircraft type/engine are A350-900 / Trent XWB-84. Mass, true airspeed and engine efficiency are user-set assumptions.
+            - Forecast weather is NOAA GFS at 1° grid spacing. Forecast availability, representativeness and CoCiP uncertainty are not fully quantified.
+            - OpenAP uses a generic A359 fuel curve. The altitude alternatives retain baseline timing and horizontal position; climb/descent fuel and wind-driven time changes are absent.
+            - Climate comparison is a simplified GWP-style estimate. A negative result is not an operational recommendation or proof of a real-world climate benefit.
+            - GFS forecast cycle selection uses a six-hour publication buffer. The installed CoCiP emissions mapping is checked against the selected OpenAP Trent XWB-84 engine before the run; incompatible mappings stop the calculation.
+            """
+        )
+        st.markdown(
+            f"CoCiP emissions engine mapping: {result['coCiP_engine_mapping']}. "
+            "Airport reference data: [OurAirports open data](https://ourairports.com/data/). "
+            "Forecast access: [pycontrails GFSForecast documentation](https://py.contrails.org/api/pycontrails.datalib.gfs.GFSForecast.html)."
+        )
+    for warning in result.get("model_warnings", []):
+        st.caption(f"Model note: {warning}")
+    st.download_button(
+        "Download route scenario calculations",
+        data=result["scenario_csv"],
+        file_name="route_explorer_cocip_scenarios.csv",
+        mime="text/csv",
+    )
+
+
 def _show_login(run_password: str) -> None:
     st.subheader("Analysis access")
     if st.session_state.get("login_locked", False):
@@ -713,6 +979,15 @@ def main() -> None:
         "Research use only · Outputs are exploratory and not validated for "
         "operational flight planning."
     )
+    start_mode = st.radio(
+        "How would you like to begin?",
+        ["Explore a route · no upload", "Analyse my flight · upload data"],
+        horizontal=True,
+        key="analysis_start_mode",
+    )
+    if start_mode == "Explore a route · no upload":
+        _render_route_explorer()
+        return
     st.warning(
         "Only upload flight data you are authorized to share. The file is sent "
         "to the Streamlit host for processing. This app uses temporary files "

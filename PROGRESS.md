@@ -9,7 +9,8 @@ Last reviewed: 2 December 2026
 - `trajectory_scenarios.py` creates geometry-only constant altitude offsets. It retains recorded timestamps and horizontal positions; it does not create climb/descent transitions or establish operational feasibility.
 - `aircraft_performance.py` provides a separate OpenAP fuel estimate when aircraft, engine, and state inputs satisfy its checks. Its generic A359 fuel-curve fallback and missing transition fuel mean outputs remain assumption-dependent estimates.
 - `analyze_cocip_scenarios.py` sums waypoint `ef` outputs and reports changes from baseline. This is model energy forcing, not a compatible CO2-equivalent climate balance.
-- `streamlit_app.py` validates an uploaded flight, runs CoCiP for the baseline and fixed-offset scenarios, and exposes downloadable model outputs. The interface uses a Brunel-inspired navy, green and red palette, a 3D interactive globe, a selectable chart of CoCiP-sampled ERA5 temperature, relative humidity over ice and wind when available, separate analysis status cards, and project research sources. With an explicitly selected supported engine it runs OpenAP estimates and a simplified GWP20/GWP100 energy-forcing comparison against direct combustion CO2. Forecast weather is not integrated; the app uses ERA5 reanalysis.
+- `streamlit_app.py` offers both an upload workflow (ERA5 reanalysis) and a no-upload route explorer (experimental NOAA GFS forecast). It uses a Brunel-inspired navy/green/red theme, an interactive 3D globe, selectable sampled-weather charts, model-source labels, separate status cards, and research links. The route explorer generates great-circle cruise tracks for a curated set of airport pairs and compares baseline with fixed altitude offsets. It is limited to an A359 / Trent XWB-84 assumption set and a seven-day forecast window.
+- `route_explorer.py` creates the no-upload airport-pair scenarios, estimates fuel with OpenAP, retrieves GFS through `GFSForecast`, evaluates CoCiP for five altitude cases, and calculates the selected GWP20/GWP100 comparison. The route geometry, nominal speed/mass/engine efficiency, and missing procedure constraints are explicitly presented as assumptions. The GFS-to-CoCiP path has not yet been validated with an end-to-end live forecast download.
 - `climate_assessment.py` converts signed CoCiP energy-forcing differences to a simplified GWP-style CO2-equivalent estimate using Teoh et al. (2024), alongside OpenAP fuel-derived direct CO2 and an ERF/RF interval of 0.21–0.59 around the published central value 0.42. This is not a full climate-response model and does not propagate meteorological, CoCiP or aircraft-performance uncertainty.
 - The MATLAB Monte Carlo model separates ISSR occurrence, forecast classification, contrail formation, persistence, and manoeuvre-triggered costs. Its inputs are explicitly illustrative and it is not coupled to the Python flight/weather workflow.
 - The LaTeX report uses XeLaTeX, Arial, and BibLaTeX author-date citations. Its current chapters discuss the research context and proposed trade-offs; they do not yet document the Python workflow or report project-generated analysis results.
@@ -22,7 +23,8 @@ Last reviewed: 2 December 2026
 - Constant altitude offsets omit transition profiles and do not establish ATC clearance, aircraft limits, or fuel penalties.
 - OpenAP outputs are model estimates, not measured aircraft performance. The A359 fallback curve and omitted climb/descent transitions need particular care in interpretation.
 - The app's CoCiP/OpenAP climate comparison uses a declared GWP20 or GWP100 horizon and an explicit engine, but remains a simplified energy-forcing estimate; fixed altitude offsets omit transition fuel and uncertainties beyond ERF/RF are not propagated.
-- ERA5 is retrospective reanalysis, not current forecast weather. The app does not yet retrieve live flights, forecast GFS, compute route alternatives, estimate elapsed-time changes, or monetize fuel/delay costs.
+- The no-upload track is a great-circle scenario, not an observed habitual flight or filed route. Its fixed-altitude alternatives are not lateral reroutes and do not include climb/descent, wind-adjusted time, or operational constraints.
+- The route-explorer GFS-to-CoCiP path is experimental and not yet verified with a live end-to-end download. The upload path continues to use historical ERA5 reanalysis. No live-flight-provider feed or seasonal prediction is integrated.
 - MATLAB scenario probabilities, fuel penalties, and avoided-impact distributions are placeholders, not empirical findings.
 
 ## Review priorities
@@ -80,10 +82,11 @@ Current data-access notes, checked 2 December 2026:
 
 ## Next development priorities
 
-1. Integrate a forecast weather source compatible with CoCiP (e.g. GFS) and display forecast valid times separately from historical ERA5; validate time coverage and fields before computing.
-2. Extend the waypoint weather layer into a spatial atmospheric cross-section and add contrail-segment visualization while retaining the distinction between waypoint EF, formation and persistence.
-3. Develop physically plausible climb/cruise/descent scenarios before interpreting OpenAP candidate fuel changes as a maneuver penalty.
-4. Scope retrospective route alternatives and then live-flight access only after provider access rights, costs, coverage and retention rules are established.
+1. Run one end-to-end GFS route-explorer forecast and verify weather coverage, engine/emissions mapping, CoCiP output columns, and climate aggregation before presenting results as verified.
+2. Expand airport choices from the current curated examples; then develop weather-aware lateral options and a forecast-valid route/flight-time model.
+3. Develop physically plausible climb/cruise/descent scenarios before interpreting OpenAP candidate fuel changes as a full maneuver penalty.
+4. Add seasonal ERA5 climatology as a separately labelled mode if users need dates beyond forecast coverage; do not call climatology a prediction.
+5. Scope actual-flight lookup only after provider access rights, cost, coverage and retention are established.
 5. Update the LaTeX methodology and limitations when the GWP comparison has been reviewed and the implementation is stable; preserve existing prose and reference conventions.
 
 ## 2 December 2026 dashboard increment
@@ -102,6 +105,14 @@ Current data-access notes, checked 2 December 2026:
 - A weather layer is shown only when the corresponding model output fields exist; otherwise the interface reports the unavailable data explicitly.
 - Globe rendering uses the pinned globe.gl 2.46.2 browser bundle and its referenced textures from jsDelivr. The viewer therefore requires the user's browser to reach that CDN; no image or map asset was copied into the repository.
 - Added a test for route and sampled-weather fields in the globe component. Full suite passed (69 tests); Streamlit AppTest returned zero exceptions and the expected local missing-secrets notice; `py_compile` and `git diff --check` passed. No live CDS run or browser-level WebGL rendering was available in this validation environment.
+
+## 2 December 2026 no-upload route-explorer increment
+
+- Added a start-mode selector. “Explore a route” is available without upload or CDS credentials; “Analyse my flight” retains the existing protected upload workflow.
+- Route explorer includes eight airport examples, UTC departure date/time selection (up to seven days ahead), A359/Trent XWB-84, editable cruise altitude/TAS/mass/engine-efficiency assumptions, optional fuel price, and GWP horizon.
+- Implemented spherical great-circle route generation, OpenAP fuel estimates, GFSForecast pressure/radiation retrieval at 1° grid, CoCiP baseline and four fixed-altitude cases, and scenario fuel/CO2/climate comparison. It explicitly warns that these are generated route scenarios, not actual airline routes; times omit wind and procedures.
+- Limited validation due requested turnaround: route-generation and climate unit tests passed (5 tests); an OpenAP route fuel smoke check returned five scenario estimates; `py_compile` passed; Streamlit AppTest rendered the default no-upload mode with zero exceptions and no secret requirement.
+- Not yet verified: actual public GFS download and end-to-end CoCiP run in the hosted environment. Forecast coverage or network errors stop the run; the app does not fall back to unrelated weather.
 
 ## 2 December 2026 application shell design increment
 
