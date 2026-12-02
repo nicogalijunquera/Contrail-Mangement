@@ -22,6 +22,7 @@ EARTH_RADIUS_KM = 6371.0088
 CRUISE_WINGSPAN_M = 64.75
 CRUISE_OFFSETS_FT = (1000, -1000, 2000, -2000)
 GFS_GRID_DEGREES = 1.0
+GFS_PRESSURE_LEVELS_HPA = (300, 250, 200, 150)
 MAX_CONTRAIL_AGE_HOURS = 10
 
 # A small set of recognizable, geographically distributed route examples.
@@ -191,7 +192,7 @@ def run_forecast_scenarios(
         gfs_met = GFSForecast(
             time_bounds,
             variables=Cocip.met_variables,
-            pressure_levels=[300, 250, 200, 175, 150],
+            pressure_levels=list(GFS_PRESSURE_LEVELS_HPA),
             grid=GFS_GRID_DEGREES,
             forecast_time=forecast_time,
             show_progress=False,

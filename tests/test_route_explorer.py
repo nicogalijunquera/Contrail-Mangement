@@ -1,10 +1,14 @@
 from datetime import datetime, timezone
 import unittest
 
-from route_explorer import build_route_scenarios
+from route_explorer import GFS_PRESSURE_LEVELS_HPA, build_route_scenarios
 
 
 class TestRouteScenarioBuilder(unittest.TestCase):
+    def test_gfs_pressure_levels_are_supported_by_forecast_source(self):
+        supported_levels = {300, 250, 200, 150}
+        self.assertTrue(set(GFS_PRESSURE_LEVELS_HPA).issubset(supported_levels))
+
     def test_builds_labelled_great_circle_and_altitude_cases(self):
         scenarios, metrics = build_route_scenarios(
             "LHR",
