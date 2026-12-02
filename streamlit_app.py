@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import random
 import subprocess
 import sys
 import tempfile
@@ -294,6 +295,92 @@ def _render_journey_progress(current_step: int, workflow: str) -> None:
         + '<i aria-hidden="true"></i>'.join(items)
         + '</div></div>',
         unsafe_allow_html=True,
+    )
+
+
+def _mission_orbit_timings() -> dict[str, tuple[float, float]]:
+    """Keep varied decorative orbit speeds and phases stable for this session."""
+    timings = st.session_state.get("mission_orbit_timings")
+    if timings is None:
+        rng = random.SystemRandom()
+        timings = {}
+        for key, base in (
+            ("plane-1", 36), ("plane-2", 44), ("plane-3", 51),
+            ("sat-1", 62), ("sat-2", 73), ("sat-3", 81),
+        ):
+            duration = round(base * rng.uniform(.84, 1.18), 1)
+            timings[key] = (duration, round(-rng.random() * duration, 1))
+        st.session_state["mission_orbit_timings"] = timings
+    return timings
+
+
+def _mission_orbit_layer(
+    side: str,
+    timings: dict[str, tuple[float, float]],
+) -> str:
+    """Return a depth-layer of illustrative aircraft/satellite motion."""
+    plane_orbit = f"planeOrbit-{side}"
+    satellite_orbit = f"satelliteOrbit-{side}"
+    visibility_values = "1;1;0;0;1" if side == "back" else "0;0;1;1;0"
+    actor_markup = []
+    for kind, pair, css_class, orbit_id in (
+        ("plane", "plane-1", "plane-body persistent-flight", plane_orbit),
+        ("plane", "plane-2", "plane-body persistent-flight", plane_orbit),
+        ("plane", "plane-3", "plane-body transient-flight", plane_orbit),
+        ("satellite", "sat-1", "satellite-body", satellite_orbit),
+        ("satellite", "sat-2", "satellite-body", satellite_orbit),
+        ("satellite", "sat-3", "satellite-body", satellite_orbit),
+    ):
+        duration, begin = timings[pair]
+        motion = (
+            f'<animateMotion dur="{duration}s" begin="{begin}s" '
+            f'rotate="auto" repeatCount="indefinite"><mpath href="#{orbit_id}"/>'
+            '</animateMotion>'
+        )
+        gate = (
+            f'<animate attributeName="opacity" values="{visibility_values}" '
+            'keyTimes="0;.46;.54;.96;1" '
+            f'dur="{duration}s" begin="{begin}s" repeatCount="indefinite"/>'
+        )
+        if kind == "plane":
+            if pair == "plane-3":
+                wake = '<path class="wake short" d="M-23 0 C-42 -1 -56 1 -72 0"/>'
+            else:
+                wake = '<path class="wake long" d="M-23 0 C-48 -2 -73 2 -104 0"/>'
+            shape = (
+                wake
+                + '<path class="aircraft-silhouette" d="M23 0 Q23 3 17 4 '
+                'L6 6 5 19 9 24 8 26 0 23 -8 26 -9 24 -5 19 -6 6 '
+                '-17 9 -23 7 -23 4 -7 1 -5 -15 Q-4 -22 -2 -26 '
+                'L0 -27 2 -26 Q4 -22 5 -15 L7 1 23 -4Z"/>'
+            )
+        else:
+            shape = (
+                '<rect class="satellite-core" x="-6" y="-6" width="12" height="12" rx="2"/>'
+                '<path class="satellite-panel" d="M-23-5h12v10h-12zm34 0h12v10H11z"/>'
+                '<path class="satellite-antenna" d="M0-6v-7l5-4"/>'
+            )
+        actor_markup.append(
+            f'<g class="{css_class}">{motion}{gate}{shape}</g>'
+        )
+
+    trails = ""
+    if side == "front":
+        trails = (
+            f'<use href="#{plane_orbit}" class="cirrus-haze cloud-a"/>'
+            f'<use href="#{plane_orbit}" class="cirrus-core cloud-a"/>'
+            f'<use href="#{plane_orbit}" class="cirrus-haze cloud-b"/>'
+            f'<use href="#{plane_orbit}" class="cirrus-core cloud-b"/>'
+        )
+    return (
+        f'<g class="mission-traffic {side}">'
+        '<defs>'
+        f'<path id="{plane_orbit}" d="M220 38 A190 142 0 1 1 220 322 A190 142 0 1 1 220 38" pathLength="1000"/>'
+        f'<path id="{satellite_orbit}" d="M220 88 A202 92 0 1 1 220 272 A202 92 0 1 1 220 88" pathLength="1000"/>'
+        '</defs>'
+        f'<path class="orbit-line" d="M220 38 A190 142 0 1 1 220 322 A190 142 0 1 1 220 38"/>'
+        f'<path class="orbit-line satellite-line" d="M220 88 A202 92 0 1 1 220 272 A202 92 0 1 1 220 88"/>'
+        f'{trails}{"".join(actor_markup)}</g>'
     )
 
 
@@ -1015,6 +1102,7 @@ def main() -> None:
         page_icon="✈️",
         layout="wide",
     )
+    orbit_timings = _mission_orbit_timings()
     st.markdown(
         """
         <style>
@@ -1128,8 +1216,23 @@ def main() -> None:
         .contrail-haze { fill: none; stroke: #e8f5ff; stroke-width: 16; stroke-linecap: round; opacity: .18; filter: url(#contrailBlur); animation: contrail-breathe 5s ease-in-out infinite alternate; }
         .contrail-body { fill: none; stroke: url(#contrailFade); stroke-width: 5; stroke-linecap: round; opacity: .78; }
         .contrail-core { fill: none; stroke: #f1f8ff; stroke-width: 1.5; stroke-linecap: round; opacity: .72; }
+        .mission-traffic { pointer-events:none; }
+        .mission-traffic .orbit-line { fill:none;stroke:rgba(255,210,216,.26);stroke-width:1;stroke-dasharray:2 6; }
+        .mission-traffic .satellite-line { stroke:rgba(255,217,148,.24); }
+        .mission-traffic .aircraft-silhouette { fill:#fff0ee;filter:drop-shadow(0 0 4px rgba(255,190,202,.9)); }
+        .mission-traffic .satellite-core { fill:#ffd994;filter:drop-shadow(0 0 5px rgba(255,211,148,.8)); }
+        .mission-traffic .satellite-panel { fill:#f26f78;stroke:#ffe1d1;stroke-width:1; }
+        .mission-traffic .satellite-antenna { fill:none;stroke:#ffd994;stroke-width:1.5; }
+        .mission-traffic .wake { fill:none;stroke-linecap:round; }
+        .mission-traffic .wake.long { stroke:#fff1ed;stroke-width:5;opacity:.46;filter:url(#contrailBlur); }
+        .mission-traffic .wake.short { stroke:#fff1ed;stroke-width:3;opacity:.55;animation:wake-dissipate 2.8s ease-out infinite; }
+        .mission-traffic .cirrus-haze { fill:none;stroke:#f4eeeb;stroke-width:9;opacity:.16;stroke-linecap:round;filter:url(#contrailBlur); }
+        .mission-traffic .cirrus-core { fill:none;stroke:#fff8f4;stroke-width:2;opacity:.27;stroke-linecap:round; }
+        .mission-traffic .cloud-a { stroke-dasharray:190 810;stroke-dashoffset:0; }
+        .mission-traffic .cloud-b { stroke-dasharray:155 845;stroke-dashoffset:-455; }
+        @keyframes wake-dissipate { 0% { opacity:.62; } 100% { opacity:.04; } }
         @keyframes contrail-breathe { from { opacity: .11; } to { opacity: .26; } }
-        @media (prefers-reduced-motion: reduce) { .contrail-haze { animation: none; } }
+        @media (prefers-reduced-motion: reduce) { .mission-traffic { display:none; } .contrail-haze,.wake.short { animation:none; } .wake.short { opacity:.25; } }
         .flight-point { fill: #a6f0cf; stroke: #082b54; stroke-width: 4; }
         .workflow-intro { margin: 1.5rem 0 .35rem; color: #61738a; font-size: .92rem; }
         .journey-wrap { display:flex;align-items:center;gap:1.3rem;margin:.3rem 0 1.4rem;padding:1rem 1.2rem;border:1px solid #d4e0dc;border-radius:15px;background:rgba(255,255,255,.76);box-shadow:0 6px 20px rgba(19,47,67,.045); }
@@ -1354,6 +1457,7 @@ def main() -> None:
               </defs>
               <ellipse class="orbit-ring" cx="220" cy="180" rx="195" ry="71" transform="rotate(-23 220 180)"/>
               <ellipse class="orbit-ring" cx="220" cy="180" rx="182" ry="99" transform="rotate(22 220 180)"/>
+              <!--MISSION_ORBIT_BACK-->
               <circle cx="220" cy="180" r="132" fill="url(#globeFill)" stroke="rgba(166,240,207,.35)"/>
               <g clip-path="url(#globeClip)">
                 <ellipse class="globe-grid" cx="220" cy="180" rx="125" ry="42"/>
@@ -1363,6 +1467,7 @@ def main() -> None:
                 <path d="M100 137 132 116l21-29 23 9 20-17 20 17 19-5 20 21 26 9 13 23-18 14-26-2-14 22-24 3-13 25-27-7-14-19-23 2-12-20-26-5-5-19z" fill="#87c9a8" opacity=".37"/>
                 <path d="M227 207 255 211l17 23-8 20 12 20-11 26-18 16-7-27-13-17 4-23-10-17z" fill="#87c9a8" opacity=".31"/>
               </g>
+              <!--MISSION_ORBIT_FRONT-->
               <path class="contrail-haze" d="M146 161Q208 92 283 135"/>
               <path class="contrail-body" d="M146 161Q208 92 283 135"/>
               <path class="contrail-core" d="M146 161Q208 92 283 135"/>
@@ -1373,7 +1478,9 @@ def main() -> None:
           </div>
           <div class="mission-mark">Research prototype<br><strong>01 / A350</strong></div>
         </section>
-        """,
+        """
+        .replace("<!--MISSION_ORBIT_BACK-->", _mission_orbit_layer("back", orbit_timings))
+        .replace("<!--MISSION_ORBIT_FRONT-->", _mission_orbit_layer("front", orbit_timings)),
         unsafe_allow_html=True,
     )
     st.caption(

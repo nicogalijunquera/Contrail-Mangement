@@ -162,3 +162,10 @@ Current data-access notes, checked 2 December 2026:
 - Added six original inline SVG orbiting illustrations around the hero Earth: three aircraft and three satellites, each moving on elliptical paths at different rates. No external images or third-party logos were added.
 - The orbit animation is hidden when the visitor requests reduced motion. Research descriptions, calculations and result claims are unchanged.
 - Validation: HTML parser accepted the page; a structural check found exactly three plane and three satellite motion groups, confirmed reduced-motion handling and red theme tokens; `git diff --check` passed. No browser-level visual preview was available in this workspace.
+
+## 2 December 2026 orbital depth and contrail states
+
+- Split the hero orbital vehicles into synchronized rear/front SVG layers so aircraft and satellites disappear behind the Earth and reappear in front. Per-page/per-session random orbit phases and speeds prevent synchronized motion.
+- Replaced the simple plane glyph with a swept-wing planform silhouette. Two flights leave low-opacity persistent contrail-cirrus arcs; a third has a short wake that fades. The same illustrative animation is now included in the Streamlit app's hero globe.
+- Both interfaces label the trails as illustrative; they are not CoCiP outputs or atmospheric predictions. Reduced-motion preferences suppress the decorative orbit animation.
+- Validation: `py_compile` passed; all 13 focused Streamlit app tests passed; AppTest rendered the app landing and route setup with zero exceptions; app orbit-layer checks and page HTML parsing confirmed three aircraft and three satellites per layer, two persistent cloud arcs, randomized motion and the reduced-motion setting; `git diff --check` passed. No browser-level SVG animation preview was available in this workspace.

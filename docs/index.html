@@ -56,7 +56,7 @@
     .orbit-wrap { position:absolute;right:-2vw;top:50%;width:min(65vw,840px);aspect-ratio:1;transform:translateY(-49%); }
     .orbit { position:absolute;inset:6%;border:1px solid rgba(255,202,211,.17);border-radius:50%;transform:rotate(-24deg) scaleY(.39); }
     .orbit.o2 { inset:0;border-color:rgba(255,202,211,.10);transform:rotate(24deg) scaleY(.58); }
-    .globe-art { position:absolute;inset:16%;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 32% 29%,#934a51 0%,#642d3b 30%,#3a1a27 65%,#1c0f15 100%);box-shadow:inset -48px -8px 85px rgba(0,0,0,.6),0 0 95px rgba(225,91,108,.16); }
+    .globe-art { position:absolute;z-index:1;inset:16%;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 32% 29%,#934a51 0%,#642d3b 30%,#3a1a27 65%,#1c0f15 100%);box-shadow:inset -48px -8px 85px rgba(0,0,0,.6),0 0 95px rgba(225,91,108,.16); }
     .globe-art:before { content:"";position:absolute;inset:-8%;border-radius:50%;background:repeating-linear-gradient(0deg,transparent 0 34px,rgba(255,220,225,.16) 35px,transparent 36px),repeating-linear-gradient(90deg,transparent 0 44px,rgba(255,220,225,.10) 45px,transparent 46px);mask-image:radial-gradient(ellipse,transparent 0 63%,black 64%); }
     .globe-art:after { content:"";position:absolute;inset:-2%;border-radius:50%;border:1px solid rgba(255,190,202,.40);box-shadow:inset 0 0 40px rgba(235,116,134,.15); }
     .land { position:absolute;z-index:1;opacity:.40;filter:drop-shadow(0 0 10px rgba(225,125,139,.25)); }
@@ -68,16 +68,26 @@
     .flight-arc path { fill:none;stroke:var(--coral);stroke-width:1.5;stroke-dasharray:3 7;filter:drop-shadow(0 0 6px rgba(251,120,111,.72)); }
     .flight-arc circle { fill:var(--mint);stroke:#32121d;stroke-width:2; }
     .globe-halo { position:absolute;inset:11%;border:1px solid rgba(255,190,202,.14);border-radius:50%;box-shadow:0 0 100px rgba(225,91,108,.10); }
-    .orbital-traffic { position:absolute;inset:-1.5%;z-index:3;width:103%;height:103%;overflow:visible;pointer-events:none; }
-    .orbital-traffic .plane { fill:#fff0ee;filter:drop-shadow(0 0 7px rgba(255,190,202,.85)); }
-    .orbital-traffic .satellite { fill:#ffd994;filter:drop-shadow(0 0 8px rgba(255,211,148,.8)); }
-    .orbital-traffic .solar-panel { fill:#f26f78;stroke:#ffe1d1;stroke-width:1.2; }
+    .orbital-traffic { position:absolute;inset:-1.5%;width:103%;height:103%;overflow:visible;pointer-events:none; }
+    .orbital-traffic.back { z-index:0; }.orbital-traffic.front { z-index:2; }
+    .orbital-traffic .plane-actor { fill:#fff0ee;filter:drop-shadow(0 0 7px rgba(255,190,202,.85)); }
+    .orbital-traffic .satellite-actor { fill:#ffd994;filter:drop-shadow(0 0 8px rgba(255,211,148,.8)); }
+    .orbital-traffic .satellite-panel { fill:#f26f78;stroke:#ffe1d1;stroke-width:1.2; }
+    .orbital-traffic .satellite-antenna { fill:none;stroke:#ffd994;stroke-width:1.5; }
     .orbital-traffic .orbit-line { fill:none;stroke:rgba(255,203,211,.22);stroke-width:1;stroke-dasharray:2 8; }
-    .coord { position:absolute;color:#a8898e;font:9px var(--mono);letter-spacing:.08em; }
+    .orbital-traffic .wake { fill:none;stroke-linecap:round; }
+    .orbital-traffic .wake.long { stroke:#fff1ed;stroke-width:6;opacity:.42;filter:drop-shadow(0 0 5px rgba(255,230,225,.65)); }
+    .orbital-traffic .wake.short { stroke:#fff1ed;stroke-width:4;opacity:.55; }
+    .orbital-traffic .persistent-cloud { fill:none;stroke-linecap:round; }
+    .orbital-traffic .persistent-cloud.haze { stroke:#f4eeeb;stroke-width:15;opacity:.17;filter:blur(5px); }
+    .orbital-traffic .persistent-cloud.core { stroke:#fff8f4;stroke-width:3;opacity:.28; }
+    .orbital-traffic .cloud-a { stroke-dasharray:190 810;stroke-dashoffset:0; }
+    .orbital-traffic .cloud-b { stroke-dasharray:155 845;stroke-dashoffset:-455; }
+    .coord { position:absolute;z-index:3;color:#a8898e;font:9px var(--mono);letter-spacing:.08em; }
     .coord.c1 { left:16%;top:30%; }.coord.c2 { right:7%;top:42%; }.coord.c3 { left:43%;bottom:7%; }
-    .arc-label { position:absolute;z-index:3;right:7%;top:30%;padding:9px 11px;background:rgba(5,22,38,.75);border:1px solid rgba(255,255,255,.12);color:#d2bfc1;font:9px var(--mono);letter-spacing:.04em;backdrop-filter:blur(8px); }
+    .arc-label { position:absolute;z-index:4;right:7%;top:30%;padding:9px 11px;background:rgba(5,22,38,.75);border:1px solid rgba(255,255,255,.12);color:#d2bfc1;font:9px var(--mono);letter-spacing:.04em;backdrop-filter:blur(8px); }
     .arc-label b { color:var(--coral);font-weight:500; }
-    .art-caption { position:absolute;right:15%;bottom:15%;color:#9c7d81;font:9px var(--mono);letter-spacing:.09em;text-transform:uppercase; }
+    .art-caption { position:absolute;z-index:4;right:15%;bottom:15%;color:#9c7d81;font:9px var(--mono);letter-spacing:.09em;text-transform:uppercase; }
     .hero-index { position:absolute;z-index:2;right:6vw;bottom:52px;color:#8d7378;font:10px var(--mono);letter-spacing:.1em; }
     .hero-index span { color:var(--mint); }
     .signal-strip { display:grid;grid-template-columns:repeat(4,1fr);padding:0 10vw;background:#35131d;color:white;border-top:1px solid rgba(255,255,255,.1); }
@@ -174,26 +184,16 @@
       </div>
       <div class="orbit-wrap" aria-label="Illustrative globe and flight-path schematic">
         <div class="orbit"></div><div class="orbit o2"></div><div class="globe-halo"></div>
+        <svg class="orbital-traffic back" viewBox="0 0 700 700" aria-hidden="true"><defs><path id="back-planeOrbit" d="M350 105 A290 245 0 1 1 350 595 A290 245 0 1 1 350 105" pathLength="1000"/><path id="back-satelliteOrbit" d="M350 170 A320 180 0 1 1 350 530 A320 180 0 1 1 350 170" pathLength="1000"/></defs><path class="orbit-line plane-line" d="M350 105 A290 245 0 1 1 350 595 A290 245 0 1 1 350 105"/><path class="orbit-line satellite-line" d="M350 170 A320 180 0 1 1 350 530 A320 180 0 1 1 350 170"/><g class="orbiting-actor plane-actor" data-pair="plane-1" data-base-duration="37"><animateMotion class="move" dur="37s" begin="0s" rotate="auto" repeatCount="indefinite"><mpath href="#back-planeOrbit"/></animateMotion><animate class="depth" attributeName="opacity" values="1;1;0;0;1" keyTimes="0;.46;.54;.96;1" dur="37s" begin="0s" repeatCount="indefinite"/><path class="wake long" d="M-22 0 C-42 -2 -66 2 -92 0"></path><path class="aircraft-silhouette" d="M23 0 Q23 3 17 4 L6 6 5 19 9 24 8 26 0 23 -8 26 -9 24 -5 19 -6 6 -17 9 -23 7 -23 4 -7 1 -5 -15 Q-4 -22 -2 -26 L0 -27 2 -26 Q4 -22 5 -15 L7 1 23 -4Z"/></g><g class="orbiting-actor plane-actor" data-pair="plane-2" data-base-duration="46"><animateMotion class="move" dur="46s" begin="0s" rotate="auto" repeatCount="indefinite"><mpath href="#back-planeOrbit"/></animateMotion><animate class="depth" attributeName="opacity" values="1;1;0;0;1" keyTimes="0;.46;.54;.96;1" dur="46s" begin="0s" repeatCount="indefinite"/><path class="wake long" d="M-22 0 C-42 -2 -66 2 -92 0"></path><path class="aircraft-silhouette" d="M23 0 Q23 3 17 4 L6 6 5 19 9 24 8 26 0 23 -8 26 -9 24 -5 19 -6 6 -17 9 -23 7 -23 4 -7 1 -5 -15 Q-4 -22 -2 -26 L0 -27 2 -26 Q4 -22 5 -15 L7 1 23 -4Z"/></g><g class="orbiting-actor plane-actor" data-pair="plane-3" data-base-duration="52"><animateMotion class="move" dur="52s" begin="0s" rotate="auto" repeatCount="indefinite"><mpath href="#back-planeOrbit"/></animateMotion><animate class="depth" attributeName="opacity" values="1;1;0;0;1" keyTimes="0;.46;.54;.96;1" dur="52s" begin="0s" repeatCount="indefinite"/><path class="wake short" d="M-22 0 C-42 -2 -66 2 -92 0"><animate attributeName="opacity" values=".7;.04" dur="3.2s" repeatCount="indefinite"/></path><path class="aircraft-silhouette" d="M23 0 Q23 3 17 4 L6 6 5 19 9 24 8 26 0 23 -8 26 -9 24 -5 19 -6 6 -17 9 -23 7 -23 4 -7 1 -5 -15 Q-4 -22 -2 -26 L0 -27 2 -26 Q4 -22 5 -15 L7 1 23 -4Z"/></g><g class="orbiting-actor satellite-actor" data-pair="sat-1" data-base-duration="61"><animateMotion class="move" dur="61s" begin="0s" rotate="auto" repeatCount="indefinite"><mpath href="#back-satelliteOrbit"/></animateMotion><animate class="depth" attributeName="opacity" values="1;1;0;0;1" keyTimes="0;.46;.54;.96;1" dur="61s" begin="0s" repeatCount="indefinite"/><rect class="satellite-core" x="-6" y="-6" width="12" height="12" rx="2"/><path class="satellite-panel" d="M-23-5h12v10h-12zm34 0h12v10H11z"/><path class="satellite-antenna" d="M0-6v-7l5-4"/></g><g class="orbiting-actor satellite-actor" data-pair="sat-2" data-base-duration="74"><animateMotion class="move" dur="74s" begin="0s" rotate="auto" repeatCount="indefinite"><mpath href="#back-satelliteOrbit"/></animateMotion><animate class="depth" attributeName="opacity" values="1;1;0;0;1" keyTimes="0;.46;.54;.96;1" dur="74s" begin="0s" repeatCount="indefinite"/><rect class="satellite-core" x="-6" y="-6" width="12" height="12" rx="2"/><path class="satellite-panel" d="M-23-5h12v10h-12zm34 0h12v10H11z"/><path class="satellite-antenna" d="M0-6v-7l5-4"/></g><g class="orbiting-actor satellite-actor" data-pair="sat-3" data-base-duration="83"><animateMotion class="move" dur="83s" begin="0s" rotate="auto" repeatCount="indefinite"><mpath href="#back-satelliteOrbit"/></animateMotion><animate class="depth" attributeName="opacity" values="1;1;0;0;1" keyTimes="0;.46;.54;.96;1" dur="83s" begin="0s" repeatCount="indefinite"/><rect class="satellite-core" x="-6" y="-6" width="12" height="12" rx="2"/><path class="satellite-panel" d="M-23-5h12v10h-12zm34 0h12v10H11z"/><path class="satellite-antenna" d="M0-6v-7l5-4"/></g></svg>
         <div class="globe-art">
           <svg class="land north-america" viewBox="0 0 220 160" aria-hidden="true"><path d="M12 42 37 28 47 13 70 17 81 5 104 15 127 9 145 25 170 31 179 49 201 58 192 78 174 84 165 104 147 107 139 125 119 119 108 136 91 128 79 112 60 109 53 94 35 92 24 75 8 68Z"/></svg>
           <svg class="land europe" viewBox="0 0 130 110" aria-hidden="true"><path d="m9 28 22-12 16 7 14-13 17 8 7 15 17 4 15 15-8 14-20 4-7 18-17 4-10-14-19 2-9-14-20-5 8-13Z"/></svg>
           <svg class="land south-america" viewBox="0 0 95 180" aria-hidden="true"><path d="m15 4 35 7 26 21-8 19 12 16-10 23 2 20-16 16-5 26-18 22-9-23-13-20 4-22-12-18 8-25-8-23Z"/></svg>
           <svg class="flight-arc" viewBox="0 0 500 500" aria-hidden="true"><path d="M88 175 Q240 34 360 132"/><circle cx="88" cy="175" r="5"/><circle cx="360" cy="132" r="5"/></svg>
         </div>
+        <svg class="orbital-traffic front" viewBox="0 0 700 700" aria-hidden="true"><defs><path id="front-planeOrbit" d="M350 105 A290 245 0 1 1 350 595 A290 245 0 1 1 350 105" pathLength="1000"/><path id="front-satelliteOrbit" d="M350 170 A320 180 0 1 1 350 530 A320 180 0 1 1 350 170" pathLength="1000"/></defs><path class="orbit-line plane-line" d="M350 105 A290 245 0 1 1 350 595 A290 245 0 1 1 350 105"/><path class="orbit-line satellite-line" d="M350 170 A320 180 0 1 1 350 530 A320 180 0 1 1 350 170"/><use href="#front-planeOrbit" class="persistent-cloud haze cloud-a"/><use href="#front-planeOrbit" class="persistent-cloud core cloud-a"/><use href="#front-planeOrbit" class="persistent-cloud haze cloud-b"/><use href="#front-planeOrbit" class="persistent-cloud core cloud-b"/><g class="orbiting-actor plane-actor" data-pair="plane-1" data-base-duration="37"><animateMotion class="move" dur="37s" begin="0s" rotate="auto" repeatCount="indefinite"><mpath href="#front-planeOrbit"/></animateMotion><animate class="depth" attributeName="opacity" values="0;0;1;1;0" keyTimes="0;.46;.54;.96;1" dur="37s" begin="0s" repeatCount="indefinite"/><path class="wake long" d="M-22 0 C-42 -2 -66 2 -92 0"></path><path class="aircraft-silhouette" d="M23 0 Q23 3 17 4 L6 6 5 19 9 24 8 26 0 23 -8 26 -9 24 -5 19 -6 6 -17 9 -23 7 -23 4 -7 1 -5 -15 Q-4 -22 -2 -26 L0 -27 2 -26 Q4 -22 5 -15 L7 1 23 -4Z"/></g><g class="orbiting-actor plane-actor" data-pair="plane-2" data-base-duration="46"><animateMotion class="move" dur="46s" begin="0s" rotate="auto" repeatCount="indefinite"><mpath href="#front-planeOrbit"/></animateMotion><animate class="depth" attributeName="opacity" values="0;0;1;1;0" keyTimes="0;.46;.54;.96;1" dur="46s" begin="0s" repeatCount="indefinite"/><path class="wake long" d="M-22 0 C-42 -2 -66 2 -92 0"></path><path class="aircraft-silhouette" d="M23 0 Q23 3 17 4 L6 6 5 19 9 24 8 26 0 23 -8 26 -9 24 -5 19 -6 6 -17 9 -23 7 -23 4 -7 1 -5 -15 Q-4 -22 -2 -26 L0 -27 2 -26 Q4 -22 5 -15 L7 1 23 -4Z"/></g><g class="orbiting-actor plane-actor" data-pair="plane-3" data-base-duration="52"><animateMotion class="move" dur="52s" begin="0s" rotate="auto" repeatCount="indefinite"><mpath href="#front-planeOrbit"/></animateMotion><animate class="depth" attributeName="opacity" values="0;0;1;1;0" keyTimes="0;.46;.54;.96;1" dur="52s" begin="0s" repeatCount="indefinite"/><path class="wake short" d="M-22 0 C-42 -2 -66 2 -92 0"><animate attributeName="opacity" values=".7;.04" dur="3.2s" repeatCount="indefinite"/></path><path class="aircraft-silhouette" d="M23 0 Q23 3 17 4 L6 6 5 19 9 24 8 26 0 23 -8 26 -9 24 -5 19 -6 6 -17 9 -23 7 -23 4 -7 1 -5 -15 Q-4 -22 -2 -26 L0 -27 2 -26 Q4 -22 5 -15 L7 1 23 -4Z"/></g><g class="orbiting-actor satellite-actor" data-pair="sat-1" data-base-duration="61"><animateMotion class="move" dur="61s" begin="0s" rotate="auto" repeatCount="indefinite"><mpath href="#front-satelliteOrbit"/></animateMotion><animate class="depth" attributeName="opacity" values="0;0;1;1;0" keyTimes="0;.46;.54;.96;1" dur="61s" begin="0s" repeatCount="indefinite"/><rect class="satellite-core" x="-6" y="-6" width="12" height="12" rx="2"/><path class="satellite-panel" d="M-23-5h12v10h-12zm34 0h12v10H11z"/><path class="satellite-antenna" d="M0-6v-7l5-4"/></g><g class="orbiting-actor satellite-actor" data-pair="sat-2" data-base-duration="74"><animateMotion class="move" dur="74s" begin="0s" rotate="auto" repeatCount="indefinite"><mpath href="#front-satelliteOrbit"/></animateMotion><animate class="depth" attributeName="opacity" values="0;0;1;1;0" keyTimes="0;.46;.54;.96;1" dur="74s" begin="0s" repeatCount="indefinite"/><rect class="satellite-core" x="-6" y="-6" width="12" height="12" rx="2"/><path class="satellite-panel" d="M-23-5h12v10h-12zm34 0h12v10H11z"/><path class="satellite-antenna" d="M0-6v-7l5-4"/></g><g class="orbiting-actor satellite-actor" data-pair="sat-3" data-base-duration="83"><animateMotion class="move" dur="83s" begin="0s" rotate="auto" repeatCount="indefinite"><mpath href="#front-satelliteOrbit"/></animateMotion><animate class="depth" attributeName="opacity" values="0;0;1;1;0" keyTimes="0;.46;.54;.96;1" dur="83s" begin="0s" repeatCount="indefinite"/><rect class="satellite-core" x="-6" y="-6" width="12" height="12" rx="2"/><path class="satellite-panel" d="M-23-5h12v10h-12zm34 0h12v10H11z"/><path class="satellite-antenna" d="M0-6v-7l5-4"/></g></svg>
         <div class="coord c1">51.5° N &nbsp; 0.5° W</div><div class="coord c2">UPPER TROPOSPHERE</div><div class="coord c3">MODELLED ATMOSPHERE</div>
-        <svg class="orbital-traffic" viewBox="0 0 700 700" aria-hidden="true">
-          <path id="planeOrbit" class="orbit-line" d="M350 105 A290 245 0 1 1 350 595 A290 245 0 1 1 350 105"/>
-          <g transform="rotate(-23 350 350)">
-            <path id="satelliteOrbit" class="orbit-line" d="M350 170 A320 180 0 1 1 350 530 A320 180 0 1 1 350 170"/>
-            <g class="satellite"><animateMotion dur="58s" begin="-5s" rotate="auto" repeatCount="indefinite"><mpath href="#satelliteOrbit"/></animateMotion><rect x="-6" y="-6" width="12" height="12" rx="2"/><path class="solar-panel" d="M-23-5h12v10h-12zm34 0h12v10H11z"/><path d="M0-6v-7l5-4" fill="none" stroke="#ffd994" stroke-width="1.7"/></g>
-            <g class="satellite"><animateMotion dur="67s" begin="-27s" rotate="auto" repeatCount="indefinite"><mpath href="#satelliteOrbit"/></animateMotion><rect x="-6" y="-6" width="12" height="12" rx="2"/><path class="solar-panel" d="M-23-5h12v10h-12zm34 0h12v10H11z"/><path d="M0-6v-7l5-4" fill="none" stroke="#ffd994" stroke-width="1.7"/></g>
-            <g class="satellite"><animateMotion dur="76s" begin="-49s" rotate="auto" repeatCount="indefinite"><mpath href="#satelliteOrbit"/></animateMotion><rect x="-6" y="-6" width="12" height="12" rx="2"/><path class="solar-panel" d="M-23-5h12v10h-12zm34 0h12v10H11z"/><path d="M0-6v-7l5-4" fill="none" stroke="#ffd994" stroke-width="1.7"/></g>
-          </g>
-          <g class="plane"><animateMotion dur="36s" begin="-2s" rotate="auto" repeatCount="indefinite"><mpath href="#planeOrbit"/></animateMotion><path d="M-19-5-5-4 6-18l5 1-4 14 12 4v4L6 4l4 13-4 2-11-14-14 1v-4l14-4z"/></g>
-          <g class="plane"><animateMotion dur="43s" begin="-16s" rotate="auto" repeatCount="indefinite"><mpath href="#planeOrbit"/></animateMotion><path d="M-19-5-5-4 6-18l5 1-4 14 12 4v4L6 4l4 13-4 2-11-14-14 1v-4l14-4z"/></g>
-          <g class="plane"><animateMotion dur="50s" begin="-33s" rotate="auto" repeatCount="indefinite"><mpath href="#planeOrbit"/></animateMotion><path d="M-19-5-5-4 6-18l5 1-4 14 12 4v4L6 4l4 13-4 2-11-14-14 1v-4l14-4z"/></g>
-        </svg>
-        <div class="arc-label"><b>●</b> Illustrative great-circle path</div><div class="art-caption">Concept schematic · not observed weather</div>
+        <div class="arc-label"><b>●</b> Illustrative great-circle path</div><div class="art-caption">Persistent contrail cirrus and transient wake · illustration only; not CoCiP output</div>
       </div>
       <div class="hero-index"><span>01</span> &nbsp; RESEARCH OVERVIEW</div>
     </section>
@@ -245,5 +245,23 @@
     </section>
   </main>
   <footer><div class="footer-brand"><span class="brand-rule" aria-hidden="true"></span><div><a href="https://www.brunel.ac.uk/">Brunel University London</a><small>Flight Climate Lab · MEng research prototype</small></div></div><a href="https://github.com/nicogalijunquera/Contrail-Mangement">Source repository ↗</a></footer>
+  <script>
+    (() => {
+      const timing = new Map();
+      document.querySelectorAll('.orbiting-actor').forEach((actor) => {
+        const key = actor.dataset.pair;
+        if (!timing.has(key)) {
+          const base = Number(actor.dataset.baseDuration);
+          const duration = base * (0.78 + Math.random() * 0.46);
+          timing.set(key, {duration, phase: Math.random() * duration});
+        }
+        const value = timing.get(key);
+        actor.querySelectorAll('animateMotion, animate.depth').forEach((animation) => {
+          animation.setAttribute('dur', `${value.duration.toFixed(1)}s`);
+          animation.setAttribute('begin', `-${value.phase.toFixed(1)}s`);
+        });
+      });
+    })();
+  </script>
 </body>
 </html>
