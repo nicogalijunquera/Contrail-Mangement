@@ -141,3 +141,11 @@ Current data-access notes, checked 2 December 2026:
 - Added a restrained Brunel University London text signature and link to the GitHub Pages footer. The official crest/logo was not copied: Brunel's published terms require permission for reproduction in student reports and other materials. An approved logo can replace the typographic signature once permission is available.
 - No flight, weather, CoCiP, OpenAP or climate calculations changed. `FrontImage.png` and `AI_handoff.zip` remain user-provided untracked files and were not included in project changes.
 - Validation: Python compilation passed; all 13 focused Streamlit app tests passed; `git diff --check` passed. Browser-level WebGL/fullscreen behavior is not verified in this workspace.
+
+## 2 December 2026 guided workflow and architecture explanation
+
+- Replaced the landing-page radio selector and workflow descriptions with two clear starting actions: generated-route exploration or authorized flight upload. The initial view no longer exposes setup controls or the references expander.
+- Added a three-step visual progress chain (choose analysis, configure, compare results). Each workflow opens its configuration in a dedicated step-two expander; a successful run advances to a focused step-three results view with setup collapsed. Users can return to the workflow choice.
+- Added an architecture section to `docs/index.html` showing the interface, data/trajectory inputs, science models and climate assessment modules, plus separate ERA5 upload and NOAA GFS scenario paths. The page states key model and operational boundaries.
+- No scientific calculations or model parameters changed. The LaTeX report was not changed because this increment updates presentation and architecture documentation only.
+- Validation: `py_compile` passed; all 13 focused Streamlit app tests passed; AppTest rendered both workflow selections and the route setup with zero exceptions (20-second timeout); the architecture HTML parsed and its navigation/app-instructions link were checked; `git diff --check` passed. Full route-model execution and hosted browser rendering were not part of this UI change.

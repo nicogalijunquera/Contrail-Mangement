@@ -272,6 +272,31 @@ def _render_project_information() -> None:
         )
 
 
+def _render_journey_progress(current_step: int, workflow: str) -> None:
+    """Show the current stage in the user's analysis workflow."""
+    labels = ["Choose analysis", "Configure", "Compare results"]
+    items = []
+    for number, label in enumerate(labels, start=1):
+        if number < current_step:
+            state, marker = "complete", "✓"
+        elif number == current_step:
+            state, marker = "current", f"0{number}"
+        else:
+            state, marker = "pending", f"0{number}"
+        items.append(
+            f'<div class="journey-step {state}"><span>{marker}</span>'
+            f'<b>{label}</b></div>'
+        )
+    mode_label = "Generated route" if workflow == "route" else "Uploaded flight"
+    st.markdown(
+        '<div class="journey-wrap"><div class="journey-mode">'
+        f'{mode_label}</div><div class="journey-chain">'
+        + '<i aria-hidden="true"></i>'.join(items)
+        + '</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
 class CoCiPExecutionError(RuntimeError):
     """A CoCiP subprocess failed with a user-safe diagnostic."""
 
@@ -617,164 +642,167 @@ def _run_analysis(
 def _render_route_explorer() -> None:
     if st.button("Clear route scenario results", key="clear_route_scenario"):
         st.session_state.pop("route_explorer_result", None)
-    st.subheader("Build a route scenario")
-    st.caption("STEP 01 · SELECT ROUTE & FLIGHT CONDITIONS")
-    st.write(
-        "Choose an airport pair and departure time to build an illustrative "
-        "A350 cruise scenario. We compare a generated great-circle baseline "
-        "with fixed cruise altitude alternatives using forecast weather."
-    )
-    st.warning(
-        "This does not retrieve a real flight or habitual airline route. The "
-        "track is generated from airport coordinates; aircraft mass, speed, "
-        "cruise level and engine efficiency are assumptions you can change. "
-        "GFS is a forecast product, but this prototype is not operational flight planning."
-    )
-    st.caption(
-        "Airport examples: LHR–JFK, LHR–SIN, LHR–DXB, LAX–HND, GRU–SYD and other combinations from the list. "
-        "The forecast mode is limited to the next seven days; it does not provide seasonal weather outlooks."
-    )
-    left, right = st.columns(2)
-    airport_options = list(AIRPORTS)
-    with left:
-        origin = st.selectbox(
-            "Departure airport",
-            airport_options,
-            format_func=lambda code: f"{code} · {AIRPORTS[code][0]}",
+        st.rerun()
+    with st.expander("Step 2: Configure route & forecast", expanded=st.session_state.get("route_explorer_result") is None):
+        st.subheader("Build a route scenario")
+        st.caption("ROUTE AND FLIGHT CONDITIONS")
+        st.write(
+            "Choose an airport pair and departure time to build an illustrative "
+            "A350 cruise scenario. We compare a generated great-circle baseline "
+            "with fixed cruise altitude alternatives using forecast weather."
         )
-        cruise_altitude_ft = st.select_slider(
-            "Baseline cruise altitude",
-            options=[32000, 33000, 34000, 35000, 36000, 37000, 38000, 39000, 40000],
-            value=36000,
-            format_func=lambda value: f"FL{value // 100:03d}",
+        st.warning(
+            "This does not retrieve a real flight or habitual airline route. The "
+            "track is generated from airport coordinates; aircraft mass, speed, "
+            "cruise level and engine efficiency are assumptions you can change. "
+            "GFS is a forecast product, but this prototype is not operational flight planning."
         )
-        true_airspeed_m_s = st.slider(
-            "Assumed cruise true airspeed (m/s)",
-            min_value=180,
-            max_value=270,
-            value=230,
-            step=5,
+        st.caption(
+            "Airport examples: LHR–JFK, LHR–SIN, LHR–DXB, LAX–HND, GRU–SYD and other combinations from the list. "
+            "The forecast mode is limited to the next seven days; it does not provide seasonal weather outlooks."
         )
-    with right:
-        destination_options = [code for code in airport_options if code != origin]
-        destination = st.selectbox(
-            "Destination airport",
-            destination_options,
-            index=destination_options.index("JFK") if "JFK" in destination_options else 0,
-            format_func=lambda code: f"{code} · {AIRPORTS[code][0]}",
+        left, right = st.columns(2)
+        airport_options = list(AIRPORTS)
+        with left:
+            origin = st.selectbox(
+                "Departure airport",
+                airport_options,
+                format_func=lambda code: f"{code} · {AIRPORTS[code][0]}",
+            )
+            cruise_altitude_ft = st.select_slider(
+                "Baseline cruise altitude",
+                options=[32000, 33000, 34000, 35000, 36000, 37000, 38000, 39000, 40000],
+                value=36000,
+                format_func=lambda value: f"FL{value // 100:03d}",
+            )
+            true_airspeed_m_s = st.slider(
+                "Assumed cruise true airspeed (m/s)",
+                min_value=180,
+                max_value=270,
+                value=230,
+                step=5,
+            )
+        with right:
+            destination_options = [code for code in airport_options if code != origin]
+            destination = st.selectbox(
+                "Destination airport",
+                destination_options,
+                index=destination_options.index("JFK") if "JFK" in destination_options else 0,
+                format_func=lambda code: f"{code} · {AIRPORTS[code][0]}",
+            )
+        utc_now = datetime.now(timezone.utc)
+        default_departure = (utc_now + timedelta(hours=8)).replace(
+            minute=0, second=0, microsecond=0
         )
-    utc_now = datetime.now(timezone.utc)
-    default_departure = (utc_now + timedelta(hours=8)).replace(
-        minute=0, second=0, microsecond=0
-    )
-    departure_date = st.date_input(
-        "Departure date (UTC)",
-        value=default_departure.date(),
-        min_value=utc_now.date(),
-        max_value=utc_now.date() + timedelta(days=7),
-    )
-    departure_time = st.time_input(
-        "Departure time (UTC)", value=default_departure.time()
-    )
-    with st.expander("Aircraft and fuel assumptions"):
-        mass_kg = st.slider(
-            "Initial aircraft mass (kg)", 180000, 300000, 245000, step=5000
+        departure_date = st.date_input(
+            "Departure date (UTC)",
+            value=default_departure.date(),
+            min_value=utc_now.date(),
+            max_value=utc_now.date() + timedelta(days=7),
         )
-        efficiency = st.slider(
-            "Overall engine efficiency assumption", 0.25, 0.45, 0.35, step=0.01,
-            help="Illustrative assumption; it is not aircraft telemetry.",
+        departure_time = st.time_input(
+            "Departure time (UTC)", value=default_departure.time()
         )
-        fuel_price = st.number_input(
-            "Optional fuel price (£/kg)", min_value=0.0, value=0.0, step=0.1,
-            help="Set a price to view an indicative fuel-cost difference. Zero hides cost estimates.",
+        with st.expander("Aircraft and fuel assumptions"):
+            mass_kg = st.slider(
+                "Initial aircraft mass (kg)", 180000, 300000, 245000, step=5000
+            )
+            efficiency = st.slider(
+                "Overall engine efficiency assumption", 0.25, 0.45, 0.35, step=0.01,
+                help="Illustrative assumption; it is not aircraft telemetry.",
+            )
+            fuel_price = st.number_input(
+                "Optional fuel price (£/kg)", min_value=0.0, value=0.0, step=0.1,
+                help="Set a price to view an indicative fuel-cost difference. Zero hides cost estimates.",
+            )
+        horizon_years = st.selectbox(
+            "Climate comparison horizon", [100, 20],
+            format_func=lambda value: f"GWP{value} · {value}-year horizon",
+            key="route_climate_horizon",
         )
-    horizon_years = st.selectbox(
-        "Climate comparison horizon", [100, 20],
-        format_func=lambda value: f"GWP{value} · {value}-year horizon",
-        key="route_climate_horizon",
-    )
 
-    if st.button("Build and analyse this route", type="primary", key="run_route_explorer"):
-        st.session_state.pop("route_explorer_result", None)
-        try:
-            departure_utc = datetime.combine(
-                departure_date,
-                departure_time,
-                tzinfo=timezone.utc,
-            )
-            forecast_lead = departure_utc - datetime.now(timezone.utc)
-            if forecast_lead < timedelta(hours=2):
-                raise ValueError(
-                    "Choose a departure at least two hours from now so a "
-                    "published forecast cycle is available."
+        if st.button("Build and analyse this route", type="primary", key="run_route_explorer"):
+            st.session_state.pop("route_explorer_result", None)
+            try:
+                departure_utc = datetime.combine(
+                    departure_date,
+                    departure_time,
+                    tzinfo=timezone.utc,
                 )
-            if forecast_lead > timedelta(days=7):
-                raise ValueError(
-                    "This route explorer is limited to the next seven days; "
-                    "it does not provide seasonal weather predictions."
+                forecast_lead = departure_utc - datetime.now(timezone.utc)
+                if forecast_lead < timedelta(hours=2):
+                    raise ValueError(
+                        "Choose a departure at least two hours from now so a "
+                        "published forecast cycle is available."
+                    )
+                if forecast_lead > timedelta(days=7):
+                    raise ValueError(
+                        "This route explorer is limited to the next seven days; "
+                        "it does not provide seasonal weather predictions."
+                    )
+                scenario_flights, route_metrics = build_route_scenarios(
+                    origin,
+                    destination,
+                    departure_utc,
+                    cruise_altitude_ft=cruise_altitude_ft,
+                    true_airspeed_m_s=float(true_airspeed_m_s),
+                    initial_mass_kg=float(mass_kg),
+                    engine_efficiency=float(efficiency),
                 )
-            scenario_flights, route_metrics = build_route_scenarios(
-                origin,
-                destination,
-                departure_utc,
-                cruise_altitude_ft=cruise_altitude_ft,
-                true_airspeed_m_s=float(true_airspeed_m_s),
-                initial_mass_kg=float(mass_kg),
-                engine_efficiency=float(efficiency),
-            )
-            with st.spinner(
-                "Estimating OpenAP fuel and retrieving NOAA GFS forecast fields "
-                "for the five CoCiP scenarios. This may take several minutes..."
-            ):
-                result = run_forecast_scenarios(
-                    scenario_flights,
-                    horizon_years=horizon_years,
+                with st.spinner(
+                    "Estimating OpenAP fuel and retrieving NOAA GFS forecast fields "
+                    "for the five CoCiP scenarios. This may take several minutes..."
+                ):
+                    result = run_forecast_scenarios(
+                        scenario_flights,
+                        horizon_years=horizon_years,
+                    )
+                baseline_route = scenario_flights.loc[
+                    scenario_flights["scenario"] == "baseline"
+                ]
+                result.update({
+                    "route_csv": baseline_route.to_csv(index=False),
+                    "route_scenarios_csv": scenario_flights.to_csv(index=False),
+                    "route_metrics": route_metrics,
+                    "aircraft_type": "A359",
+                    "engine_type": "Trent XWB-84",
+                    "duration_hours": route_metrics["estimated_cruise_time_hours"],
+                    "waypoint_count": route_metrics["waypoint_count"],
+                    "start_utc": departure_utc.isoformat(),
+                    "end_utc": (
+                        departure_utc
+                        + timedelta(hours=route_metrics["estimated_cruise_time_hours"])
+                    ).isoformat(),
+                    "climate_horizon_years": horizon_years,
+                    "performance_note": (
+                        "OpenAP model estimate using the selected A359/Trent XWB-84 "
+                        "profile; no aircraft-specific fuel curve is available."
+                    ),
+                    "weather_source": result["weather_source"],
+                    "forecast_cycle_utc": result["forecast_cycle_utc"],
+                    "coCiP_engine_mapping": result["coCiP_engine_mapping"],
+                    "weather_csv": result["weather_csv"],
+                    "fuel_price_gbp_per_kg": fuel_price,
+                })
+                st.session_state["route_explorer_result"] = result
+                st.rerun()
+            except RouteExplorerError as exc:
+                st.error(f"Route analysis stopped: {exc}")
+            except ValueError as exc:
+                st.warning(f"Check the route settings: {exc}")
+            except Exception as exc:
+                st.error(
+                    "An unexpected error stopped this route analysis. No result was "
+                    "substituted. Expand the diagnostic details for the error."
                 )
-            baseline_route = scenario_flights.loc[
-                scenario_flights["scenario"] == "baseline"
-            ]
-            result.update({
-                "route_csv": baseline_route.to_csv(index=False),
-                "route_scenarios_csv": scenario_flights.to_csv(index=False),
-                "route_metrics": route_metrics,
-                "aircraft_type": "A359",
-                "engine_type": "Trent XWB-84",
-                "duration_hours": route_metrics["estimated_cruise_time_hours"],
-                "waypoint_count": route_metrics["waypoint_count"],
-                "start_utc": departure_utc.isoformat(),
-                "end_utc": (
-                    departure_utc
-                    + timedelta(hours=route_metrics["estimated_cruise_time_hours"])
-                ).isoformat(),
-                "climate_horizon_years": horizon_years,
-                "performance_note": (
-                    "OpenAP model estimate using the selected A359/Trent XWB-84 "
-                    "profile; no aircraft-specific fuel curve is available."
-                ),
-                "weather_source": result["weather_source"],
-                "forecast_cycle_utc": result["forecast_cycle_utc"],
-                "coCiP_engine_mapping": result["coCiP_engine_mapping"],
-                "weather_csv": result["weather_csv"],
-                "fuel_price_gbp_per_kg": fuel_price,
-            })
-            st.session_state["route_explorer_result"] = result
-        except RouteExplorerError as exc:
-            st.error(f"Route analysis stopped: {exc}")
-        except ValueError as exc:
-            st.warning(f"Check the route settings: {exc}")
-        except Exception as exc:
-            st.error(
-                "An unexpected error stopped this route analysis. No result was "
-                "substituted. Expand the diagnostic details for the error."
-            )
-            with st.expander("Diagnostic details"):
-                st.code(f"{type(exc).__name__}: {exc}")
+                with st.expander("Diagnostic details"):
+                    st.code(f"{type(exc).__name__}: {exc}")
 
     result = st.session_state.get("route_explorer_result")
     if result is None:
         return
+    st.subheader("Step 3: Compare route options")
     st.divider()
-    st.subheader("Scenario results")
     metric_columns = st.columns(4)
     metric_columns[0].metric("Great-circle distance", f"{result['route_metrics']['great_circle_distance_km']:,.0f} km")
     metric_columns[1].metric("Estimated cruise time", f"{result['duration_hours']:.1f} h", help="Distance divided by selected true airspeed; wind and route procedures are not included.")
@@ -1104,6 +1132,16 @@ def main() -> None:
         @media (prefers-reduced-motion: reduce) { .contrail-haze { animation: none; } }
         .flight-point { fill: #a6f0cf; stroke: #082b54; stroke-width: 4; }
         .workflow-intro { margin: 1.5rem 0 .35rem; color: #61738a; font-size: .92rem; }
+        .journey-wrap { display:flex;align-items:center;gap:1.3rem;margin:.3rem 0 1.4rem;padding:1rem 1.2rem;border:1px solid #d4e0dc;border-radius:15px;background:rgba(255,255,255,.76);box-shadow:0 6px 20px rgba(19,47,67,.045); }
+        .journey-mode { flex:0 0 auto;padding:.5rem .7rem;border-radius:8px;color:#0b6e60;background:#e3f2ec;font:600 .66rem 'IBM Plex Mono',monospace;letter-spacing:.04em;text-transform:uppercase; }
+        .journey-chain { display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex:1; }
+        .journey-step { display:flex;align-items:center;gap:.5rem;color:#91a0ad;font-size:.74rem;font-weight:600;white-space:nowrap; }
+        .journey-step span { display:grid;place-items:center;width:25px;height:25px;border:1px solid #c8d4d0;border-radius:50%;color:#82939e;font:600 .62rem 'IBM Plex Mono',monospace; }
+        .journey-step.complete { color:#16836f; }
+        .journey-step.complete span { color:white;border-color:#16836f;background:#16836f; }
+        .journey-step.current { color:#082b54; }
+        .journey-step.current span { color:white;border-color:#d6283c;background:#d6283c;box-shadow:0 0 0 4px rgba(214,40,60,.11); }
+        .journey-chain i { height:1px;min-width:18px;flex:1;background:#d4e0dc; }
         .workflow-card {
             min-height: 142px;
             padding: 1.25rem 1.35rem;
@@ -1294,6 +1332,10 @@ def main() -> None:
             .mission-copy { width: 100%; }
             .mission-visual { width: 64%; right: -14%; top: 25%; height: 75%; opacity: .32; }
             .mission-subtitle { max-width: 90%; font-size: .9rem; }
+            .journey-wrap { align-items:flex-start;flex-direction:column;gap:.8rem; }
+            .journey-chain { width:100%;gap:.3rem; }
+            .journey-step { flex-direction:column;gap:.3rem;font-size:.58rem; }
+            .journey-chain i { min-width:8px;margin-bottom:1.1rem; }
         }
         </style>
         <section class="mission-hero">
@@ -1338,152 +1380,172 @@ def main() -> None:
         "Research use only · Outputs are exploratory and not validated for "
         "operational flight planning."
     )
-    _render_project_information()
-    st.markdown('<div class="workflow-intro">Choose the path that matches your data. Both workflows report assumptions and unavailable calculations explicitly.</div>', unsafe_allow_html=True)
-    workflow_left, workflow_right = st.columns(2)
-    with workflow_left:
+    workflow = st.session_state.get("analysis_workflow")
+    if workflow is None:
         st.markdown(
-            '<div class="workflow-card"><div class="workflow-kicker">Mode A · No upload</div>'
-            '<div class="workflow-title">Explore a route scenario</div>'
-            '<p class="workflow-copy">Choose an airport pair and departure time. Uses a generated great-circle track and forecast weather.</p></div>',
+            '<div class="workflow-intro">Choose how you want to begin. '
+            'You can explore with an example route or bring an authorized flight file.</div>',
             unsafe_allow_html=True,
         )
-    with workflow_right:
-        st.markdown(
-            '<div class="workflow-card dark"><div class="workflow-kicker">Mode B · Your data</div>'
-            '<div class="workflow-title">Analyse a flight</div>'
-            '<p class="workflow-copy">Upload an authorized trajectory and matching ERA5 data for modelled flight scenarios.</p></div>',
-            unsafe_allow_html=True,
-        )
-    start_mode = st.radio(
-        "Select a workflow",
-        ["Explore a route · no upload", "Analyse my flight · upload data"],
-        horizontal=True,
-        key="analysis_start_mode",
-    )
-    if start_mode == "Explore a route · no upload":
+        workflow_left, workflow_right = st.columns(2, gap="large")
+        with workflow_left:
+            st.markdown(
+                '<div class="workflow-card"><div class="workflow-kicker">Start without a file</div>'
+                '<div class="workflow-title">Explore a route</div>'
+                '<p class="workflow-copy">Choose a supported airport pair, departure time, and weather forecast. The route is generated for this research scenario.</p></div>',
+                unsafe_allow_html=True,
+            )
+            if st.button("Start route exploration", type="primary", use_container_width=True, key="choose_route_workflow"):
+                st.session_state["analysis_workflow"] = "route"
+                st.rerun()
+        with workflow_right:
+            st.markdown(
+                '<div class="workflow-card dark"><div class="workflow-kicker">Start with your data</div>'
+                '<div class="workflow-title">Analyse a flight</div>'
+                '<p class="workflow-copy">Upload an authorized flight trajectory, then pair it with historical ERA5 weather for the analysis.</p></div>',
+                unsafe_allow_html=True,
+            )
+            if st.button("Start with a flight file", use_container_width=True, key="choose_upload_workflow"):
+                st.session_state["analysis_workflow"] = "upload"
+                st.rerun()
+        return
+
+    result_key = "route_explorer_result" if workflow == "route" else "run_result"
+    has_results = st.session_state.get(result_key) is not None
+    _render_journey_progress(3 if has_results else 2, workflow)
+    nav_col, _ = st.columns([1, 5])
+    with nav_col:
+        if st.button("Back to start", key="change_analysis_workflow"):
+            st.session_state.pop("analysis_workflow", None)
+            st.rerun()
+
+    if workflow == "route":
         _render_route_explorer()
         return
-    st.warning(
-        "Only upload flight data you are authorized to share. The file is sent "
-        "to the Streamlit host for processing. This app uses temporary files "
-        "and does not save uploads to a permanent database, but the hosting "
-        "provider operates the server."
-    )
-    with st.expander("Data handling and analysis limits"):
-        st.write(
-            f"Uploads are limited to {MAX_UPLOAD_BYTES // (1024 * 1024)} MB, "
-            f"{MAX_WAYPOINTS} waypoints, and {MAX_FLIGHT_DURATION_HOURS} "
-            "hours. The buffered ERA5 area is limited to "
-            f"{MAX_WEATHER_AREA_LONGITUDE_DEGREES:g}° longitude by "
-            f"{MAX_WEATHER_AREA_LATITUDE_DEGREES:g}° latitude. The app allows "
-            "one run attempt per browser session and stops a run after "
-            "10 minutes."
+    with st.expander("Step 2: Configure uploaded-flight analysis", expanded=st.session_state.get("run_result") is None):
+        _render_project_information()
+        st.warning(
+            "Only upload flight data you are authorized to share. The file is sent "
+            "to the Streamlit host for processing. This app uses temporary files "
+            "and does not save uploads to a permanent database, but the hosting "
+            "provider operates the server."
         )
-
-    try:
-        secrets = _runtime_secrets()
-    except (KeyError, StreamlitSecretNotFoundError):
-        secrets = None
-    if secrets is None:
-        st.error(
-            "Analysis is not configured. The site owner must add the CDS "
-            "credentials and run password using the host's private Secrets "
-            "settings. Never commit these values to GitHub."
-        )
-        st.stop()
-
-    cds_url, cds_key, run_password = secrets
-    _show_login(run_password)
-
-    if st.button("Clear this session's upload and results"):
-        for key in (
-            "flight_upload",
-            "upload_consent",
-            "run_result",
-        ):
-            st.session_state.pop(key, None)
-        st.session_state["flight_upload"] = None
-        st.rerun()
-
-    st.subheader("Start a flight analysis")
-    st.caption(
-        "Upload a flight in the documented CSV format. We will validate the "
-        "trajectory before requesting weather or running CoCiP."
-    )
-    uploaded_file = st.file_uploader(
-        "Choose one flight CSV",
-        type=["csv"],
-        key="flight_upload",
-        help="Use the documented raw flight CSV format. Maximum size: 5 MB.",
-    )
-    engine_options: list[str] = []
-    if uploaded_file is not None:
-        try:
-            raw_preview = pd.read_csv(io.BytesIO(uploaded_file.getvalue()), nrows=2)
-            aircraft = str(raw_preview["ICAO Aircraft Type"].iloc[0]).strip().upper()
-            engine_options = list(prop.aircraft_engine_options(aircraft))
-        except (KeyError, IndexError, ValueError, TypeError):
-            pass
-    engine_choice = st.selectbox(
-        "OpenAP engine (optional; required for fuel and climate comparison)",
-        ["Not specified"] + engine_options,
-        help="Choose an engine explicitly. The app will not infer an engine variant.",
-    )
-    horizon_years = st.selectbox(
-        "Contrail CO₂-equivalence horizon",
-        [100, 20],
-        format_func=lambda value: f"GWP{value} · {value}-year horizon",
-        help="The metric horizon affects the comparison; select the one relevant to your research question.",
-    )
-    consent = st.checkbox(
-        "I am authorized to upload this flight data and understand it will be "
-        "processed by the hosted app.",
-        key="upload_consent",
-    )
-
-    attempted = st.session_state.get("run_attempted", False)
-    run_clicked = st.button(
-        "Analyse flight",
-        type="primary",
-        disabled=uploaded_file is None or not consent or attempted,
-    )
-    if run_clicked and uploaded_file is not None and consent:
-        st.session_state["run_attempted"] = True
-        try:
-            content = uploaded_file.getvalue()
-            duration_hours = validate_uploaded_flight(content)
-            with st.spinner(
-                "Validating the flight, retrieving ERA5 reanalysis, and running CoCiP..."
-            ):
-                result = _run_analysis(
-                    content,
-                    cds_url=cds_url,
-                    cds_key=cds_key,
-                    engine_type=(engine_choice if engine_choice != "Not specified" else None),
-                    climate_horizon_years=horizon_years,
-                )
-            result["duration_hours"] = duration_hours
-            st.session_state["run_result"] = result
-        except CoCiPExecutionError as exc:
-            st.error(str(exc))
-        except subprocess.TimeoutExpired:
-            st.error(
-                "The run exceeded the 10-minute limit. No result was saved."
+        with st.expander("Data handling and analysis limits"):
+            st.write(
+                f"Uploads are limited to {MAX_UPLOAD_BYTES // (1024 * 1024)} MB, "
+                f"{MAX_WAYPOINTS} waypoints, and {MAX_FLIGHT_DURATION_HOURS} "
+                "hours. The buffered ERA5 area is limited to "
+                f"{MAX_WEATHER_AREA_LONGITUDE_DEGREES:g}° longitude by "
+                f"{MAX_WEATHER_AREA_LATITUDE_DEGREES:g}° latitude. The app allows "
+                "one run attempt per browser session and stops a run after "
+                "10 minutes."
             )
-        except (FileNotFoundError, OSError, ValueError, pd.errors.ParserError) as exc:
-            st.error(f"Could not process this flight: {exc}")
 
-    if attempted and "run_result" not in st.session_state:
-        st.info(
-            "This browser session has used its one run attempt. Clear the "
-            "session upload and results to start a new session."
+        try:
+            secrets = _runtime_secrets()
+        except (KeyError, StreamlitSecretNotFoundError):
+            secrets = None
+        if secrets is None:
+            st.error(
+                "Analysis is not configured. The site owner must add the CDS "
+                "credentials and run password using the host's private Secrets "
+                "settings. Never commit these values to GitHub."
+            )
+            st.stop()
+
+        cds_url, cds_key, run_password = secrets
+        _show_login(run_password)
+
+        if st.button("Clear this session's upload and results"):
+            for key in (
+                "flight_upload",
+                "upload_consent",
+                "run_result",
+            ):
+                st.session_state.pop(key, None)
+            st.session_state["flight_upload"] = None
+            st.rerun()
+
+        st.subheader("Start a flight analysis")
+        st.caption(
+            "Upload a flight in the documented CSV format. We will validate the "
+            "trajectory before requesting weather or running CoCiP."
         )
+        uploaded_file = st.file_uploader(
+            "Choose one flight CSV",
+            type=["csv"],
+            key="flight_upload",
+            help="Use the documented raw flight CSV format. Maximum size: 5 MB.",
+        )
+        engine_options: list[str] = []
+        if uploaded_file is not None:
+            try:
+                raw_preview = pd.read_csv(io.BytesIO(uploaded_file.getvalue()), nrows=2)
+                aircraft = str(raw_preview["ICAO Aircraft Type"].iloc[0]).strip().upper()
+                engine_options = list(prop.aircraft_engine_options(aircraft))
+            except (KeyError, IndexError, ValueError, TypeError):
+                pass
+        engine_choice = st.selectbox(
+            "OpenAP engine (optional; required for fuel and climate comparison)",
+            ["Not specified"] + engine_options,
+            help="Choose an engine explicitly. The app will not infer an engine variant.",
+        )
+        horizon_years = st.selectbox(
+            "Contrail CO₂-equivalence horizon",
+            [100, 20],
+            format_func=lambda value: f"GWP{value} · {value}-year horizon",
+            help="The metric horizon affects the comparison; select the one relevant to your research question.",
+        )
+        consent = st.checkbox(
+            "I am authorized to upload this flight data and understand it will be "
+            "processed by the hosted app.",
+            key="upload_consent",
+        )
+
+        attempted = st.session_state.get("run_attempted", False)
+        run_clicked = st.button(
+            "Analyse flight",
+            type="primary",
+            disabled=uploaded_file is None or not consent or attempted,
+        )
+        if run_clicked and uploaded_file is not None and consent:
+            st.session_state["run_attempted"] = True
+            try:
+                content = uploaded_file.getvalue()
+                duration_hours = validate_uploaded_flight(content)
+                with st.spinner(
+                    "Validating the flight, retrieving ERA5 reanalysis, and running CoCiP..."
+                ):
+                    result = _run_analysis(
+                        content,
+                        cds_url=cds_url,
+                        cds_key=cds_key,
+                        engine_type=(engine_choice if engine_choice != "Not specified" else None),
+                        climate_horizon_years=horizon_years,
+                    )
+                result["duration_hours"] = duration_hours
+                st.session_state["run_result"] = result
+                st.rerun()
+            except CoCiPExecutionError as exc:
+                st.error(str(exc))
+            except subprocess.TimeoutExpired:
+                st.error(
+                    "The run exceeded the 10-minute limit. No result was saved."
+                )
+            except (FileNotFoundError, OSError, ValueError, pd.errors.ParserError) as exc:
+                st.error(f"Could not process this flight: {exc}")
+
+        if attempted and "run_result" not in st.session_state:
+            st.info(
+                "This browser session has used its one run attempt. Clear the "
+                "session upload and results to start a new session."
+            )
 
     result = st.session_state.get("run_result")
     if result is None:
         return
 
+    st.subheader("Step 3: Compare flight scenarios")
     st.success(
         f"CoCiP completed for {result['waypoint_count']} waypoints "
         f"({result['aircraft_type']})."

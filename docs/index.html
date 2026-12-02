@@ -117,6 +117,19 @@
     .scope-cell .icon { color:#18866d;font:18px var(--mono); }
     .scope-cell h3 { margin:22px 0 8px;color:#17384d;font:600 17px var(--display); }
     .scope-cell p { margin:0;color:#74838d;font-size:12px;line-height:1.7; }
+    .architecture { background:#e8f0ec; }
+    .architecture-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:12px;margin:35px 0 22px; }
+    .architecture-layer { position:relative;min-height:188px;padding:21px 19px;background:#fff;border:1px solid #d7e2dd;border-radius:13px;box-shadow:0 8px 22px rgba(18,51,67,.045); }
+    .architecture-layer:not(:last-child):after { content:"+";position:absolute;right:-10px;top:46%;z-index:2;color:#19866d;font:20px var(--sans); }
+    .architecture-layer .layer-no { color:#16836f;font:10px var(--mono);letter-spacing:.12em; }
+    .architecture-layer h3 { margin:16px 0 8px;color:#0b2944;font:650 16px var(--display); }
+    .architecture-layer p { margin:0;color:#687d88;font-size:11px;line-height:1.65; }
+    .architecture-layer code { color:#08725f;font:10px var(--mono); }
+    .architecture-inputs { display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0; }
+    .architecture-input { padding:18px 20px;border-left:3px solid var(--green);background:rgba(255,255,255,.74); }
+    .architecture-input b { display:block;margin-bottom:6px;color:#0b2944;font:650 12px var(--display); }
+    .architecture-input p { margin:0;color:#687d88;font-size:11px;line-height:1.65; }
+    .architecture-note { margin-top:19px;padding:15px 18px;border:1px solid #cbdcd5;border-radius:11px;color:#516875;background:#deebe5;font-size:11px;line-height:1.7; }
     .caveat { display:flex;gap:17px;margin-top:28px;padding:20px 23px;border-left:3px solid var(--coral);background:#f8f3f0;color:#655b58;font-size:12px;line-height:1.7; }
     .caveat b { flex:none;color:#a34d4d;font:500 10px var(--mono);letter-spacing:.1em;text-transform:uppercase; }
     .sources { background:#0b2944;color:#edf5f2; }
@@ -143,7 +156,7 @@
 <body>
   <header class="topbar">
     <a class="brand" href="#top"><span class="brand-mark">FC</span><span>Flight Climate Lab</span></a>
-    <nav class="nav" aria-label="Main navigation"><a href="#approach">Approach</a><a href="#scope">Research scope</a><a href="#sources">Sources</a><a class="nav-cta" href="https://github.com/nicogalijunquera/Contrail-Mangement">View project <span>↗</span></a></nav>
+    <nav class="nav" aria-label="Main navigation"><a href="#approach">Approach</a><a href="#architecture">Architecture</a><a href="#scope">Research scope</a><a href="#sources">Sources</a><a class="nav-cta" href="https://github.com/nicogalijunquera/Contrail-Mangement">View project <span>↗</span></a></nav>
   </header>
   <main id="top">
     <section class="hero">
@@ -178,20 +191,31 @@
         </div>
       </div>
     </section>
+    <section class="content architecture" id="architecture">
+      <div class="section-kicker">02 - How the application is built</div><h2>From a flight question<br>to a traceable comparison.</h2><p class="section-lead">The Streamlit interface coordinates separate data, trajectory, atmospheric, aircraft-performance and climate modules. Each stage has explicit inputs and can report when an analysis is unavailable.</p>
+      <div class="architecture-grid">
+        <article class="architecture-layer"><span class="layer-no">LAYER 01 / INTERFACE</span><h3>Guided app flow</h3><p><code>streamlit_app.py</code><br>Collects route settings or an authorized flight file, presents validation and assumptions, and renders maps, weather and scenario comparisons.</p></article>
+        <article class="architecture-layer"><span class="layer-no">LAYER 02 / INPUTS</span><h3>Data and trajectory</h3><p><code>process_flight.py</code>, <code>route_explorer.py</code><br>Validates uploaded tracks or builds generated airport-pair cruise scenarios. ERA5 and GFS remain separate weather sources.</p></article>
+        <article class="architecture-layer"><span class="layer-no">LAYER 03 / MODELS</span><h3>Atmosphere and aircraft</h3><p><code>run_cocip.py</code> with CoCiP evaluates contrail scenarios; <code>aircraft_performance.py</code> with OpenAP estimates fuel where inputs are compatible.</p></article>
+        <article class="architecture-layer"><span class="layer-no">LAYER 04 / ASSESSMENT</span><h3>Compare and explain</h3><p><code>analyze_cocip_scenarios.py</code> and <code>climate_assessment.py</code> assemble energy-forcing and fuel-derived climate comparisons with limitations visible in the results.</p></article>
+      </div>
+      <div class="architecture-inputs"><article class="architecture-input"><b>Uploaded-flight path</b><p>Authorized CSV -&gt; field and duration checks -&gt; matching ERA5 inputs -&gt; CoCiP baseline and fixed-altitude cases -&gt; optional OpenAP fuel estimate -&gt; declared climate-metric comparison.</p></article><article class="architecture-input"><b>No-upload route path</b><p>Airport pair and departure time -&gt; generated great-circle scenario -&gt; NOAA GFS forecast retrieval -&gt; CoCiP and OpenAP estimates -&gt; comparative route-scenario results.</p></article></div>
+      <div class="architecture-note"><b>Boundary between layers:</b> the interface does not invent missing weather or aircraft data. Forecast retrieval failure stops the no-upload model run; unsupported aircraft performance can be reported unavailable while other compatible analyses remain available. The current altitude cases are research comparisons, not operational flight plans.</div>
+    </section>
     <section class="content modes" id="scope">
-      <div class="modes-head"><div><div class="section-kicker">02 — Two ways to investigate</div><h2>Start with the data<br>you actually have.</h2></div><p class="section-lead">Both paths are research workflows. A generated route is a scenario, while an uploaded track must have matching weather and required flight fields.</p></div>
+      <div class="modes-head"><div><div class="section-kicker">03 — Two ways to investigate</div><h2>Start with the data<br>you actually have.</h2></div><p class="section-lead">Both paths are research workflows. A generated route is a scenario, while an uploaded track must have matching weather and required flight fields.</p></div>
       <div class="mode-grid">
         <article class="mode-card"><div class="mode-label">Mode A · Uploaded flight</div><h3>Analyse a recorded trajectory</h3><p>Provide an authorized flight CSV and matching ERA5 fields. The workflow validates coverage, evaluates baseline and altitude-offset cases, and reports which performance and climate analyses are available.</p><a href="https://github.com/nicogalijunquera/Contrail-Mangement">Inspect the analysis workflow <span>↗</span></a><svg class="mode-art" viewBox="0 0 220 120" fill="none" aria-hidden="true"><path d="M8 92h204M8 62h204M8 32h204" stroke="#dce7e2"/><path d="M15 83c32-3 37-47 67-47s32 41 62 29 42-33 61-48" stroke="#28aa83" stroke-width="2"/><circle cx="82" cy="36" r="4" fill="#fb786f"/><circle cx="144" cy="65" r="4" fill="#28aa83"/></svg></article>
-        <article class="mode-card dark"><div class="mode-label">Mode B · No upload</div><h3>Explore a route scenario</h3><p>Select a supported airport pair, departure time and aircraft assumptions. The prototype creates a great-circle track and compares fixed cruise-altitude cases against forecast weather.</p><a href="https://share.streamlit.io/">Open Streamlit Community Cloud <span>↗</span></a><svg class="mode-art" viewBox="0 0 220 120" fill="none" aria-hidden="true"><circle cx="112" cy="62" r="50" stroke="#70c9ad" stroke-opacity=".28"/><ellipse cx="112" cy="62" rx="50" ry="19" stroke="#70c9ad" stroke-opacity=".35"/><ellipse cx="112" cy="62" rx="21" ry="50" stroke="#70c9ad" stroke-opacity=".35"/><path d="M70 77Q112 12 151 48" stroke="#fb786f" stroke-width="2" stroke-dasharray="4 5"/><circle cx="70" cy="77" r="3" fill="#a6f0cf"/><circle cx="151" cy="48" r="3" fill="#a6f0cf"/></svg></article>
+        <article class="mode-card dark"><div class="mode-label">Mode B · No upload</div><h3>Explore a route scenario</h3><p>Select a supported airport pair, departure time and aircraft assumptions. The prototype creates a great-circle track and compares fixed cruise-altitude cases against forecast weather.</p><a href="https://github.com/nicogalijunquera/Contrail-Mangement#7-run-the-interactive-web-app">View app setup instructions <span>↗</span></a><svg class="mode-art" viewBox="0 0 220 120" fill="none" aria-hidden="true"><circle cx="112" cy="62" r="50" stroke="#70c9ad" stroke-opacity=".28"/><ellipse cx="112" cy="62" rx="50" ry="19" stroke="#70c9ad" stroke-opacity=".35"/><ellipse cx="112" cy="62" rx="21" ry="50" stroke="#70c9ad" stroke-opacity=".35"/><path d="M70 77Q112 12 151 48" stroke="#fb786f" stroke-width="2" stroke-dasharray="4 5"/><circle cx="70" cy="77" r="3" fill="#a6f0cf"/><circle cx="151" cy="48" r="3" fill="#a6f0cf"/></svg></article>
       </div>
     </section>
     <section class="content scope">
-      <div class="section-kicker">03 — What this prototype can say</div><h2>Useful comparisons.<br>Honest boundaries.</h2><p class="section-lead">The aim is to make assumptions and uncertainty visible, not to present a research prototype as an operational flight-planning system.</p>
+      <div class="section-kicker">04 — What this prototype can say</div><h2>Useful comparisons.<br>Honest boundaries.</h2><p class="section-lead">The aim is to make assumptions and uncertainty visible, not to present a research prototype as an operational flight-planning system.</p>
       <div class="scope-grid"><article class="scope-cell"><div class="icon">↗</div><h3>Atmospheric context</h3><p>Interrogate temperature, humidity over ice, winds and modelled ice-supersaturated conditions along a trajectory.</p></article><article class="scope-cell"><div class="icon">⌁</div><h3>Contrail response</h3><p>Compare CoCiP model outputs across baseline and fixed altitude-offset cases when forecast or reanalysis coverage is available.</p></article><article class="scope-cell"><div class="icon">⇅</div><h3>Fuel and climate trade-off</h3><p>Where inputs permit, compare OpenAP fuel-derived CO2 with a declared contrail climate metric and time horizon.</p></article></div>
       <div class="caveat"><b>Research boundary</b><span>Generated routes are not observed or habitual airline routes. Altitude offsets are not lateral reroutes and omit climb/descent fuel, wind-adjusted time and operational clearance. Model outputs do not establish a real-world climate benefit.</span></div>
     </section>
     <section class="content sources" id="sources">
-      <div class="section-kicker">04 — Research provenance</div><h2>Sources behind the method.</h2><p class="section-lead">Core literature, model documentation and weather provenance used by the project.</p>
+      <div class="section-kicker">05 — Research provenance</div><h2>Sources behind the method.</h2><p class="section-lead">Core literature, model documentation and weather provenance used by the project.</p>
       <div class="source-grid">
         <div class="source"><span class="n">01</span><div><a href="https://doi.org/10.5194/acp-22-10919-2022">Teoh et al. (2022) · Contrail avoidance in flight planning</a><small>Atmospheric Chemistry and Physics · CoCiP application and flight case context</small></div></div>
         <div class="source"><span class="n">02</span><div><a href="https://doi.org/10.5194/acp-24-6071-2024">Teoh et al. (2024) · Global aviation contrail climate effects</a><small>Atmospheric Chemistry and Physics · Climate metric context</small></div></div>
