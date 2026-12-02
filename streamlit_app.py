@@ -585,7 +585,8 @@ def _run_analysis(
 def _render_route_explorer() -> None:
     if st.button("Clear route scenario results", key="clear_route_scenario"):
         st.session_state.pop("route_explorer_result", None)
-    st.subheader("Explore a route · no flight file needed")
+    st.subheader("Build a route scenario")
+    st.caption("STEP 01 · SELECT ROUTE & FLIGHT CONDITIONS")
     st.write(
         "Choose an airport pair and departure time to build an illustrative "
         "A350 cruise scenario. We compare a generated great-circle baseline "
@@ -1018,12 +1019,12 @@ def main() -> None:
             position: relative;
             overflow: hidden;
             display: flex;
-            align-items: flex-end;
+            align-items: center;
             justify-content: space-between;
             gap: 2rem;
-            min-height: 240px;
+            min-height: 360px;
             margin: 0 0 1.8rem 0;
-            padding: 2.3rem 2.7rem;
+            padding: 2.8rem 3rem;
             border: 1px solid rgba(255,255,255,.14);
             border-radius: 22px;
             color: #f7fbff;
@@ -1046,6 +1047,43 @@ def main() -> None:
             pointer-events: none;
         }
         .mission-copy, .mission-mark { position: relative; z-index: 1; }
+        .mission-copy { width: 58%; }
+        .mission-visual {
+            position: absolute;
+            z-index: 1;
+            width: min(43%, 490px);
+            right: 2%;
+            top: 0;
+            height: 100%;
+            display: grid;
+            place-items: center;
+            opacity: .95;
+        }
+        .mission-visual svg { width: 100%; max-height: 350px; overflow: visible; }
+        .orbit-ring { fill: none; stroke: rgba(166,240,207,.16); stroke-width: 1; }
+        .globe-grid { fill: none; stroke: rgba(166,240,207,.23); stroke-width: 1; }
+        .flight-line { fill: none; stroke: #fb786f; stroke-width: 2; stroke-dasharray: 4 8; }
+        .flight-point { fill: #a6f0cf; stroke: #082b54; stroke-width: 4; }
+        .workflow-intro { margin: 1.5rem 0 .35rem; color: #61738a; font-size: .92rem; }
+        .workflow-card {
+            min-height: 142px;
+            padding: 1.25rem 1.35rem;
+            border: 1px solid #d4e0dc;
+            border-radius: 16px;
+            background: rgba(255,255,255,.88);
+            box-shadow: 0 9px 28px rgba(19,47,67,.055);
+        }
+        .workflow-card.dark { color: #f7fbff; border-color: #123b5c; background: linear-gradient(140deg,#082b54,#164675); }
+        .workflow-kicker { color: #16836f; font: 600 .64rem 'IBM Plex Mono',monospace; letter-spacing: .12em; text-transform: uppercase; }
+        .workflow-card.dark .workflow-kicker { color: #a6f0cf; }
+        .workflow-title { margin: .65rem 0 .35rem; color: #082b54; font: 650 1.08rem 'Source Serif',Georgia,serif; }
+        .workflow-card.dark .workflow-title { color: white; }
+        .workflow-copy { margin: 0; color: #61738a; font-size: .78rem; line-height: 1.55; }
+        .workflow-card.dark .workflow-copy { color: #c5d8e2; }
+        [data-testid="stRadio"] [role="radiogroup"] { gap: .75rem; }
+        [data-testid="stRadio"] [role="radio"] { padding: .45rem .2rem; }
+        [data-testid="stRadio"] [role="radio"] > div:first-child { border-color: #91aaa3; }
+        [data-testid="stRadio"] [role="radio"][aria-checked="true"] > div:first-child { border-color: var(--green); background-color: var(--green); }
         .mission-kicker {
             margin-bottom: .75rem;
             color: #69d5b7;
@@ -1206,18 +1244,46 @@ def main() -> None:
             border-bottom-color: var(--red);
         }
         @media (max-width: 760px) {
-            .mission-hero { min-height: 205px; padding: 1.6rem; }
+            .mission-hero { min-height: 315px; padding: 1.6rem; }
+            .mission-copy { width: 70%; }
+            .mission-visual { width: 48%; right: -7%; opacity: .56; }
             .mission-mark { display: none; }
             .block-container { padding-top: 1.2rem; }
+        }
+        @media (max-width: 520px) {
+            .mission-hero { min-height: 340px; align-items: flex-start; padding: 1.5rem; }
+            .mission-copy { width: 100%; }
+            .mission-visual { width: 64%; right: -14%; top: 25%; height: 75%; opacity: .32; }
+            .mission-subtitle { max-width: 90%; font-size: .9rem; }
         }
         </style>
         <section class="mission-hero">
           <div class="mission-copy">
-            <div class="mission-kicker">Aerospace research · Flight climate</div>
-            <h1 class="mission-title">Flight Climate Lab</h1>
-            <p class="mission-subtitle">Explore how flight paths interact with
-            the upper atmosphere. Compare CoCiP research scenarios with clear
-            reporting of what the data can—and cannot—tell us.</p>
+            <div class="mission-kicker">Aerospace research · Brunel University London</div>
+            <h1 class="mission-title">When the sky<br>leaves a <span style="color:#a6f0cf">trace.</span></h1>
+            <p class="mission-subtitle">Explore how flight paths interact with the upper atmosphere. Compare contrail scenarios alongside fuel and climate trade-offs.</p>
+          </div>
+          <div class="mission-visual" aria-hidden="true">
+            <svg viewBox="0 0 440 360" role="presentation">
+              <defs>
+                <radialGradient id="globeFill" cx="32%" cy="28%"><stop offset="0" stop-color="#2a7180"/><stop offset=".48" stop-color="#164664"/><stop offset="1" stop-color="#06182a"/></radialGradient>
+                <clipPath id="globeClip"><circle cx="220" cy="180" r="126"/></clipPath>
+              </defs>
+              <ellipse class="orbit-ring" cx="220" cy="180" rx="195" ry="71" transform="rotate(-23 220 180)"/>
+              <ellipse class="orbit-ring" cx="220" cy="180" rx="182" ry="99" transform="rotate(22 220 180)"/>
+              <circle cx="220" cy="180" r="132" fill="url(#globeFill)" stroke="rgba(166,240,207,.35)"/>
+              <g clip-path="url(#globeClip)">
+                <ellipse class="globe-grid" cx="220" cy="180" rx="125" ry="42"/>
+                <ellipse class="globe-grid" cx="220" cy="180" rx="125" ry="84"/>
+                <ellipse class="globe-grid" cx="220" cy="180" rx="48" ry="126"/>
+                <ellipse class="globe-grid" cx="220" cy="180" rx="91" ry="126"/>
+                <path d="M100 137 132 116l21-29 23 9 20-17 20 17 19-5 20 21 26 9 13 23-18 14-26-2-14 22-24 3-13 25-27-7-14-19-23 2-12-20-26-5-5-19z" fill="#87c9a8" opacity=".37"/>
+                <path d="M227 207 255 211l17 23-8 20 12 20-11 26-18 16-7-27-13-17 4-23-10-17z" fill="#87c9a8" opacity=".31"/>
+              </g>
+              <path class="flight-line" d="M146 161Q208 92 283 135"/>
+              <circle class="flight-point" cx="146" cy="161" r="5"/><circle class="flight-point" cx="283" cy="135" r="5"/>
+              <text x="27" y="323" fill="#8ca6b3" font-size="9" font-family="monospace" letter-spacing="1.4">ATMOSPHERE · TRAJECTORY · CLIMATE</text>
+            </svg>
           </div>
           <div class="mission-mark">Research prototype<br><strong>01 / A350</strong></div>
         </section>
@@ -1229,8 +1295,24 @@ def main() -> None:
         "operational flight planning."
     )
     _render_project_information()
+    st.markdown('<div class="workflow-intro">Choose the path that matches your data. Both workflows report assumptions and unavailable calculations explicitly.</div>', unsafe_allow_html=True)
+    workflow_left, workflow_right = st.columns(2)
+    with workflow_left:
+        st.markdown(
+            '<div class="workflow-card"><div class="workflow-kicker">Mode A · No upload</div>'
+            '<div class="workflow-title">Explore a route scenario</div>'
+            '<p class="workflow-copy">Choose an airport pair and departure time. Uses a generated great-circle track and forecast weather.</p></div>',
+            unsafe_allow_html=True,
+        )
+    with workflow_right:
+        st.markdown(
+            '<div class="workflow-card dark"><div class="workflow-kicker">Mode B · Your data</div>'
+            '<div class="workflow-title">Analyse a flight</div>'
+            '<p class="workflow-copy">Upload an authorized trajectory and matching ERA5 data for modelled flight scenarios.</p></div>',
+            unsafe_allow_html=True,
+        )
     start_mode = st.radio(
-        "How would you like to begin?",
+        "Select a workflow",
         ["Explore a route · no upload", "Analyse my flight · upload data"],
         horizontal=True,
         key="analysis_start_mode",
