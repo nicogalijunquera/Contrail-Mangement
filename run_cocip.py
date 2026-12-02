@@ -385,6 +385,7 @@ def _evaluate_cocip(
         humidity_scaling=ConstantHumidityScaling(rhi_adj=rhi_adj),
         max_age=np.timedelta64(max_age_hours, "h"),
         compute_tau_cirrus_in_model_init=False,
+        verbose_outputs=True,
     )
     return model.eval(source=source)
 

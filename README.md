@@ -64,8 +64,10 @@ altitude-offset trajectory candidates. Those candidates do not calculate
 aircraft performance, fuel use, contrail formation, or climate impact.
 
 The Streamlit interface is an upload-based research dashboard. It displays an
-interactive map of the uploaded cruise segment and labels the weather source as
-ERA5 reanalysis. It does not show live weather forecasts or retrieve arbitrary
+interactive 3D globe of the uploaded cruise segment and, where the model output
+provides the fields, charts ERA5 temperature, relative humidity over ice, and
+wind interpolated at baseline waypoints. It labels the weather source as ERA5
+reanalysis; it does not show live weather forecasts or retrieve arbitrary
 live flights. For an optional fuel/climate comparison, select an OpenAP engine
 explicitly in the interface; the application does not infer an engine. It then
 compares OpenAP scenario fuel estimates and direct combustion CO2 with CoCiP

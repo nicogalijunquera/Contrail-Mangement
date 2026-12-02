@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hmac
 import io
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -10,7 +11,6 @@ import tempfile
 
 import numpy as np
 import pandas as pd
-import pydeck as pdk
 import streamlit as st
 from streamlit.errors import StreamlitSecretNotFoundError
 from openap import prop
@@ -30,6 +30,55 @@ MAX_WEATHER_AREA_LONGITUDE_DEGREES = 80.0
 MAX_WEATHER_AREA_LATITUDE_DEGREES = 40.0
 RUN_TIMEOUT_SECONDS = 600
 MAX_PASSWORD_ATTEMPTS = 5
+
+
+def _globe_html(route: pd.DataFrame, weather: pd.DataFrame) -> str:
+    """Build a self-contained, interactive globe with the modelled route data."""
+    route_records = route[["longitude", "latitude"]].astype(float).to_dict("records")
+    weather_columns = [
+        column for column in (
+            "longitude", "latitude", "time", "altitude", "air_temperature",
+            "rhi", "u_wind", "v_wind", "ef", "sac", "persistent_1",
+        ) if column in weather.columns
+    ]
+    weather_records = weather[weather_columns].replace({np.nan: None}).to_dict("records")
+    # JSON embedded in a script block must not be able to terminate that block.
+    route_json = json.dumps(route_records).replace("<", "\\u003c")
+    weather_json = json.dumps(weather_records).replace("<", "\\u003c")
+    center_lat = float(route["latitude"].mean())
+    center_lon = float(route["longitude"].mean())
+    return f"""<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+html,body,#globe {{ width:100%;height:100%;margin:0;background:#061a30;overflow:hidden; }}
+#badge {{position:absolute;z-index:2;left:20px;top:18px;color:#d8e8f1;
+font:600 11px/1.5 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;
+background:rgba(6,26,48,.72);border:1px solid rgba(113,191,185,.35);
+border-radius:9px;padding:9px 12px;backdrop-filter:blur(8px)}}
+#badge b {{color:#65d6b5}} #hint {{position:absolute;right:20px;bottom:16px;z-index:2;
+font:11px system-ui,sans-serif;color:#9fb3c7;background:rgba(6,26,48,.68);
+padding:8px 10px;border-radius:8px}}
+</style></head><body><div id="badge">A350 · route &nbsp; <b>ERA5 model weather</b></div>
+<div id="hint">Drag to rotate · hover points for waypoint conditions</div><div id="globe"></div>
+<script src="https://cdn.jsdelivr.net/npm/globe.gl@2.46.2"></script><script>
+const route={route_json}; const weather={weather_json};
+const globe=Globe()(document.getElementById('globe'))
+ .globeImageUrl('https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-blue-marble.jpg')
+ .bumpImageUrl('https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-topology.png')
+ .backgroundImageUrl('https://cdn.jsdelivr.net/npm/three-globe/example/img/night-sky.png')
+ .showAtmosphere(true).atmosphereColor('#56c9c2').atmosphereAltitude(0.18)
+ .width(window.innerWidth).height(window.innerHeight)
+ .pathsData([{{coords:route.map(p=>[p.latitude,p.longitude])}}])
+ .pathPointLat((p)=>p[0]).pathPointLng((p)=>p[1])
+ .pathColor(()=> '#e84557').pathStroke(2.2).pathDashLength(0.12)
+ .pathDashGap(0.025).pathDashAnimateTime(4200)
+ .pointsData(weather.length?weather:route)
+ .pointLat(p=>p.latitude).pointLng(p=>p.longitude)
+ .pointColor(p=>Number(p.rhi)>1?'#f0a45e':'#69d3bb')
+ .pointRadius(p=>Number(p.rhi)>1?0.24:0.15).pointAltitude(0.012)
+ .pointLabel(p=>{{const t=p.time||'Waypoint';const temp=p.air_temperature==null?'n/a':(Number(p.air_temperature)-273.15).toFixed(1)+' °C';const rhi=p.rhi==null?'n/a':(Number(p.rhi)*100).toFixed(0)+' %';const ef=p.ef==null?'n/a':Number(p.ef).toExponential(2)+' J';return '<b>'+t+'</b><br>Temperature: '+temp+'<br>RHi: '+rhi+'<br>CoCiP EF: '+ef;}});
+globe.pointOfView({{lat:{center_lat},lng:{center_lon},altitude:2.1}},0);
+window.addEventListener('resize',()=>globe.width(window.innerWidth).height(window.innerHeight));
+</script></body></html>"""
 
 
 class CoCiPExecutionError(RuntimeError):
@@ -299,7 +348,19 @@ def _run_analysis(
                 "CoCiP completed without producing its expected result files."
             )
 
-        scenario_summary = summarize_scenarios(pd.read_csv(result_path))
+        cocip_results = pd.read_csv(result_path)
+        scenario_summary = summarize_scenarios(cocip_results)
+        baseline_weather = cocip_results.loc[
+            cocip_results["scenario"] == "baseline"
+        ]
+        weather_columns = [
+            column for column in (
+                "time", "longitude", "latitude", "altitude", "air_temperature",
+                "specific_humidity", "rhi", "u_wind", "v_wind", "ef", "sac",
+                "persistent_1",
+            ) if column in baseline_weather.columns
+        ]
+        weather_summary = baseline_weather[weather_columns].copy()
         performance_summary = None
         climate_summary = None
         performance_note = (
@@ -338,6 +399,7 @@ def _run_analysis(
             "engine_type": engine_type,
             "climate_horizon_years": climate_horizon_years,
             "route_csv": clean_flight.to_csv(index=False),
+            "weather_csv": weather_summary.to_csv(index=False),
             "weather_source": "ERA5 reanalysis",
             "summary": summary,
             "route_plot": route_plot_path.read_bytes(),
@@ -688,40 +750,65 @@ def main() -> None:
                 st.markdown(f"**{item['status']}**")
                 st.caption(item["detail"])
 
-    st.subheader("Route and atmospheric context")
+    st.subheader("Route globe · atmosphere along track")
     st.caption(
-        "The route shown is the uploaded cruise segment. Weather inputs are "
-        "ERA5 reanalysis for the flight timestamps, not a current forecast."
+        "The red arc shows the uploaded cruise segment. Waypoint colours "
+        "indicate whether CoCiP-sampled relative humidity over ice exceeds "
+        "saturation when available. Weather is historical ERA5 reanalysis, "
+        "not a live forecast."
     )
     route = pd.read_csv(io.StringIO(result["route_csv"]))
-    coordinates = route[["longitude", "latitude"]].astype(float).values.tolist()
-    route_layer = pdk.Layer(
-        "PathLayer", data=[{"path": coordinates}], get_path="path",
-        get_color=[214, 40, 60], get_width=180, width_min_pixels=3,
-    )
-    waypoint_layer = pdk.Layer(
-        "ScatterplotLayer", data=route, get_position="[longitude, latitude]",
-        get_fill_color=[8, 43, 84, 190], get_radius=3000,
-        radius_min_pixels=4, radius_max_pixels=9, pickable=True,
-    )
-    st.pydeck_chart(
-        pdk.Deck(
-            layers=[route_layer, waypoint_layer],
-            initial_view_state=pdk.ViewState(
-                latitude=float(route["latitude"].mean()),
-                longitude=float(route["longitude"].mean()),
-                zoom=3,
-                pitch=0,
-            ),
-            tooltip={"text": "Time: {time}\nAltitude: {altitude} m"},
-            map_style="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
-        ),
-        use_container_width=True,
-    )
+    weather = pd.read_csv(io.StringIO(result["weather_csv"]))
+    st.components.v1.html(_globe_html(route, weather), height=620, scrolling=False)
     st.caption(
         f"Weather source: {result['weather_source']} · "
         f"{result['start_utc']} to {result['end_utc']}"
     )
+    if not weather.empty and "time" in weather and (
+        "air_temperature" in weather or "rhi" in weather
+    ):
+        weather_plot = pd.DataFrame({
+            "time": pd.to_datetime(weather["time"], utc=True, errors="coerce")
+        })
+        weather_metrics = []
+        if "air_temperature" in weather:
+            weather_plot["Ambient temperature (°C)"] = pd.to_numeric(
+                weather["air_temperature"], errors="coerce"
+            ) - 273.15
+            weather_metrics.append("Ambient temperature (°C)")
+        if "rhi" in weather:
+            weather_plot["Relative humidity over ice (%)"] = pd.to_numeric(
+                weather["rhi"], errors="coerce"
+            ) * 100
+            weather_metrics.append("Relative humidity over ice (%)")
+        if {"u_wind", "v_wind"}.issubset(weather.columns):
+            u_wind = pd.to_numeric(weather["u_wind"], errors="coerce")
+            v_wind = pd.to_numeric(weather["v_wind"], errors="coerce")
+            weather_plot["Wind speed (m/s)"] = np.hypot(u_wind, v_wind)
+            weather_metrics.append("Wind speed (m/s)")
+        weather_choice = st.selectbox(
+            "Weather layer along the flight",
+            weather_metrics,
+            help="ERA5 fields interpolated by CoCiP at the baseline waypoints.",
+        )
+        st.line_chart(
+            weather_plot.set_index("time")[[weather_choice]],
+            color=["#16836f"],
+            height=250,
+        )
+        if "rhi" in weather:
+            rhi_values = pd.to_numeric(weather["rhi"], errors="coerce")
+            issr_count = int((rhi_values > 1.0).sum())
+            st.caption(
+                f"CoCiP-sampled RHi exceeds 100% at {issr_count} of "
+                f"{rhi_values.notna().sum()} non-missing baseline waypoints. "
+                "This is a waypoint sample, not a continuous atmospheric cross-section."
+            )
+    else:
+        st.info(
+            "This CoCiP output did not include interpolated temperature or "
+            "humidity columns, so the weather layer is unavailable for this run."
+        )
     with st.expander("Flight altitude profile"):
         st.image(result["altitude_plot"], caption="Uploaded flight altitude")
 

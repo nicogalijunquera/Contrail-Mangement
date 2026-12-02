@@ -7,6 +7,7 @@ from streamlit_app import (
     MAX_UPLOAD_BYTES,
     MAX_WAYPOINTS,
     _analysis_availability,
+    _globe_html,
     _scenario_summary_for_display,
     validate_uploaded_flight,
     validate_weather_area,
@@ -149,6 +150,28 @@ class TestAnalysisAvailability(unittest.TestCase):
             [item["status"] for item in availability[:3]],
             ["Not validated", "Not checked", "Not run"],
         )
+
+
+class TestInteractiveGlobe(unittest.TestCase):
+    def test_globe_contains_route_and_real_weather_tooltip_fields(self):
+        route = pd.DataFrame({
+            "latitude": [55.0, 56.0],
+            "longitude": [-20.0, -19.0],
+        })
+        weather = pd.DataFrame({
+            "latitude": [55.0],
+            "longitude": [-20.0],
+            "time": ["2019-01-05T01:00:00Z"],
+            "air_temperature": [218.0],
+            "rhi": [1.05],
+            "ef": [2.5e9],
+        })
+        globe = _globe_html(route, weather)
+        self.assertIn("Globe()", globe)
+        self.assertIn("pathsData", globe)
+        self.assertIn("air_temperature", globe)
+        self.assertIn("RHi: ", globe)
+        self.assertIn("2019-01-05T01:00:00Z", globe)
 
 
 if __name__ == "__main__":
