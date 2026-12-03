@@ -344,9 +344,9 @@ def _mission_orbit_layer(
         )
         if kind == "plane":
             if pair == "plane-3":
-                wake = '<path class="wake short" d="M-23 0 C-42 -1 -56 1 -72 0"/>'
+                wake = '<path class="wake short" d="M-23 0 C-39 3 -59 10 -75 15"/>'
             else:
-                wake = '<path class="wake long" d="M-23 0 C-48 -2 -73 2 -104 0"/>'
+                wake = '<path class="wake long" d="M-23 0 C-52 5 -85 19 -116 29"/>'
             shape = (
                 wake
                 + '<path class="aircraft-silhouette" d="M23 0 Q23 3 17 4 '

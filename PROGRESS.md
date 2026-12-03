@@ -169,3 +169,8 @@ Current data-access notes, checked 2 December 2026:
 - Replaced the simple plane glyph with a swept-wing planform silhouette. Two flights leave low-opacity persistent contrail-cirrus arcs; a third has a short wake that fades. The same illustrative animation is now included in the Streamlit app's hero globe.
 - Both interfaces label the trails as illustrative; they are not CoCiP outputs or atmospheric predictions. Reduced-motion preferences suppress the decorative orbit animation.
 - Validation: `py_compile` passed; all 13 focused Streamlit app tests passed; AppTest rendered the app landing and route setup with zero exceptions; app orbit-layer checks and page HTML parsing confirmed three aircraft and three satellites per layer, two persistent cloud arcs, randomized motion and the reduced-motion setting; `git diff --check` passed. No browser-level SVG animation preview was available in this workspace.
+
+## 3 December 2026 curved aircraft wakes
+
+- Bent the animated short and persistent aircraft wakes in both the GitHub Pages hero globe and the Streamlit app so they visibly curve behind each aircraft along its orbit. This is a visual illustration only; atmospheric and CoCiP calculations are unchanged.
+- Validation: confirmed the new curved SVG path data is present in both interfaces; `git diff --check` passed. No browser animation preview was run.
